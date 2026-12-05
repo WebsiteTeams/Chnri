@@ -1,0 +1,98 @@
+/* PlotMapper's interactive image map, embedded in NRI. Its markup is Tailwind
+   utilities (compiled from microsite.css's @tailwind layers); this file adds
+   only what PlotMapper got from Tailwind's preflight and from its own
+   index.css, scoped to .pm-root so nothing here touches the rest of the app. */
+
+/* Preflight is disabled app-wide (see tailwind.config.js), so a bare `border`
+   utility would have no style to draw with. :where() keeps this at zero
+   specificity — every utility and every NRI class still wins. */
+:where(.pm-root),
+:where(.pm-root) *,
+:where(.pm-root) *::before,
+:where(.pm-root) *::after {
+  box-sizing: border-box;
+  border: 0 solid #e2e8f0;
+}
+/* globals.css says `button { border: none }` (specificity 0,0,1), which would
+   beat the rule above and leave bordered buttons with no border-style. The
+   extra `html` lifts this just above it, still below any utility class. */
+html :where(.pm-root) button,
+html :where(.pm-root) input,
+html :where(.pm-root) select,
+html :where(.pm-root) textarea {
+  border: 0 solid #e2e8f0;
+}
+.pm-root { font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; line-height: 1.5; }
+/* globals.css sizes bare h1–h5 for marketing pages and caps every svg at
+   max-width:100% (which lets an icon collapse inside a squeezed flex button).
+   Inside the map UI a heading is whatever its utilities say, and icons keep
+   their size. Specificity (0,0,2): above the globals, below any utility. */
+html :where(.pm-root) h1, html :where(.pm-root) h2, html :where(.pm-root) h3,
+html :where(.pm-root) h4, html :where(.pm-root) h5 {
+  font: inherit;
+  letter-spacing: normal;
+  color: inherit;
+}
+.pm-root svg { display: inline-block; max-width: none; flex-shrink: 0; }
+.pm-root [hidden] { display: none; }
+
+/* Shared form and button styles (PlotMapper's index.css, prefixed pm- because
+   NRI's globals.css already owns .btn-primary / .input / .label / .card). */
+/* Specificity (0,0,2): above the app's element styles, and below every utility,
+   so `w-auto`, `pl-9`, `py-1.5`, `lg:hidden` and the like still apply on top. */
+html body :where(.pm-btn-primary, .pm-btn-secondary, .pm-btn-danger, .pm-btn-ghost) {
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-pm-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60;
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .12s ease, opacity .18s ease;
+}
+html body :where(.pm-btn-primary, .pm-btn-secondary, .pm-btn-danger):active:not(:disabled) { transform: scale(.97); }
+html body :where(.pm-btn-primary) { @apply bg-pm-600 text-white shadow-sm hover:bg-pm-700; }
+html body :where(.pm-btn-secondary) { @apply border border-slate-300 bg-white text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50; }
+html body :where(.pm-btn-danger) { @apply bg-red-600 text-white shadow-sm hover:bg-red-700; }
+html body :where(.pm-btn-ghost) { @apply text-slate-600 hover:bg-slate-100; }
+
+html body :where(.pm-input) {
+  @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-pm-600 disabled:bg-slate-100;
+}
+html body :where(.pm-input):focus { box-shadow: 0 0 0 3px rgb(35 204 1 / .18); }
+html body :where(.pm-label) { @apply mb-1 block text-sm font-medium text-slate-700; }
+html body :where(.pm-card) { @apply rounded-2xl border border-slate-200 bg-white shadow-sm; }
+.pm-link-card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.pm-link-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgb(15 27 45 / .09); }
+:where(.pm-root) :focus-visible { outline: 2px solid #157a02; outline-offset: 2px; }
+
+/* Polygons keep a constant on-screen stroke width while zooming. */
+.map-polygon {
+  vector-effect: non-scaling-stroke;
+  transition: fill-opacity 120ms ease;
+}
+
+/* Entrances: the hover card and the dialogs ease in, and the flats of a floor
+   fade in when the floor is switched (their shapes mount fresh). Only opacity
+   and transform move; the zoomed map stage is never animated, so drawing and
+   dragging stay exact. `backwards` leaves no transform behind afterwards. */
+.pm-root[role="tooltip"] { animation: pm-pop .18s cubic-bezier(.16, 1, .3, 1) backwards; }
+.pm-root > [role="dialog"], .pm-root > [role="alertdialog"] { animation: pm-rise .32s cubic-bezier(.16, 1, .3, 1) backwards; }
+.pm-root[data-drawer] > [role="dialog"] { animation-name: pm-sheet; }
+@media (min-width: 640px) { .pm-root[data-drawer] > [role="dialog"] { animation-name: pm-side; } }
+.pm-root[data-drawer], .pm-root.pm-backdrop { animation: pm-fade .2s ease backwards; }
+.pm-root .map-polygon { animation: pm-fade .35s ease backwards; }
+.pm-root .pm-handle { animation: pm-fade .25s ease backwards; transition: r .12s ease; }
+.pm-enter { animation: pm-rise .35s cubic-bezier(.16, 1, .3, 1) backwards; }
+.pm-stagger > * { animation: pm-pop .32s cubic-bezier(.16, 1, .3, 1) backwards; }
+.pm-stagger > :nth-child(2) { animation-delay: .04s; }
+.pm-stagger > :nth-child(3) { animation-delay: .08s; }
+.pm-stagger > :nth-child(4) { animation-delay: .12s; }
+.pm-stagger > :nth-child(5) { animation-delay: .16s; }
+.pm-stagger > :nth-child(n+6) { animation-delay: .2s; }
+.pm-panel-in { animation: pm-side .25s cubic-bezier(.16, 1, .3, 1) backwards; }
+.pm-sheet-in { animation: pm-sheet .28s cubic-bezier(.16, 1, .3, 1) backwards; }
+.pm-bar { transform-origin: left; transition: transform .45s cubic-bezier(.16, 1, .3, 1); }
+@keyframes pm-pop { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+@keyframes pm-rise { from { opacity: 0; transform: translateY(14px) scale(.99); } }
+@keyframes pm-side { from { opacity: 0; transform: translateX(28px); } }
+@keyframes pm-sheet { from { opacity: 0; transform: translateY(40px); } }
+@keyframes pm-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pm-root, .pm-root * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
+  .pm-link-card:hover { transform: none; }
+}

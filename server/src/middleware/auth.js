@@ -1,0 +1,104 @@
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
+const { getJwtSecret } = require('../config/secrets');
+const { temporaryPasswordLapsed } = require('../utils/passwords');
+const { recordRefusal } = require('../services/audit');
+
+const seconds = (date) => Math.floor(new Date(date).getTime() / 1000);
+
+/** The moment to record for a password change or reset: the start of the next
+ *  second, so every token that exists right now is strictly older than it. */
+const passwordChangeMoment = () => new Date((Math.floor(Date.now() / 1000) + 1) * 1000);
+
+function signToken(user) {
+  // never issue a token that predates the account's own password change
+  const iat = Math.max(Math.floor(Date.now() / 1000), user.passwordChangedAt ? seconds(user.passwordChangedAt) : 0);
+  return jwt.sign(
+    { id: user._id.toString(), role: user.role, email: user.email, iat },
+    getJwtSecret(),
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  );
+}
+
+function readToken(req) {
+  const header = req.headers.authorization || '';
+  if (header.startsWith('Bearer ')) return header.slice(7);
+  return null;
+}
+
+/** A token issued before the account's password last changed is no longer
+ *  valid — changing (or resetting) a password signs every older session out.
+ *  `iat` is in whole seconds, so the comparison is too. */
+function issuedBeforePasswordChange(payload, user) {
+  if (!user.passwordChangedAt) return false;
+  return payload.iat < seconds(user.passwordChangedAt);
+}
+
+/** Signed-in check. `allowTemporaryPassword` is for the two routes someone
+ *  must reach in order to replace a temporary password; everywhere else an
+ *  account still holding one is refused. */
+const authenticate = ({ allowTemporaryPassword = false } = {}) => async function auth(req, res, next) {
+  const token = readToken(req);
+  if (!token) return res.status(401).json({ message: 'Login required' });
+  try {
+    const payload = jwt.verify(token, getJwtSecret());
+    const user = await User.findById(payload.id).select('-passwordHash');
+    if (!user) return res.status(401).json({ message: 'Account not found' });
+    if (issuedBeforePasswordChange(payload, user)) {
+      return res.status(401).json({ message: 'Your password was changed. Please login again.' });
+    }
+    if (user.status !== 'active') return res.status(403).json({ message: 'Account suspended' });
+    if (temporaryPasswordLapsed(user)) {
+      return res.status(401).json({ message: 'Your temporary password has expired. Ask an administrator to reset it.' });
+    }
+    req.user = user.toObject();
+    if (user.mustChangePassword && !allowTemporaryPassword) {
+      await recordRefusal(req, 'temporary password not yet changed');
+      return res.status(403).json({ code: 'PASSWORD_CHANGE_REQUIRED', message: 'Change your temporary password before continuing' });
+    }
+    return next();
+  } catch {
+    return res.status(401).json({ message: 'Session expired, please login again' });
+  }
+};
+
+const requireAuth = authenticate();
+const requireAuthAllowTemporary = authenticate({ allowTemporaryPassword: true });
+
+async function optionalAuth(req, _res, next) {
+  const token = readToken(req);
+  if (!token) return next();
+  try {
+    const payload = jwt.verify(token, getJwtSecret());
+    // managedPortals / assignedUsers: staffScope needs them to decide what an employee may preview.
+    const user = await User.findById(payload.id).select('name email role status managedPortals assignedUsers passwordChangedAt mustChangePassword');
+    // an account still on a temporary password gets no signed-in extras either
+    if (user && user.status === 'active' && !user.mustChangePassword && !issuedBeforePasswordChange(payload, user)) {
+      req.user = user.toObject();
+    }
+  } catch { /* ignore bad token */ }
+  next();
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!req.user) return res.status(401).json({ message: 'Login required' });
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ message: `Only ${roles.join(' / ')} accounts can do this` });
+    }
+    next();
+  };
+}
+
+/** Blocks posting listings until an admin has approved the account. */
+function requireApproved(req, res, next) {
+  if (req.user?.approvalStatus === 'pending') {
+    return res.status(403).json({ message: 'Your account is pending admin approval. You can post listings once approved.' });
+  }
+  if (req.user?.approvalStatus === 'rejected') {
+    return res.status(403).json({ message: 'Your account application was not approved. Contact support for details.' });
+  }
+  next();
+}
+
+module.exports = { signToken, requireAuth, requireAuthAllowTemporary, optionalAuth, requireRole, requireApproved, passwordChangeMoment };

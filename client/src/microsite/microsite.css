@@ -1,0 +1,46 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Scoped to the microsite only — the rest of the app keeps its own reset
+   from styles/globals.css, so we re-establish a sane box-sizing baseline
+   here instead of relying on Tailwind's (disabled) preflight. */
+.ms-root, .ms-root *, .ms-root *::before, .ms-root *::after {
+  box-sizing: border-box;
+}
+.ms-root {
+  font-family: 'Inter', sans-serif;
+  color: #111111;
+  background: #F5F2EC;
+  -webkit-font-smoothing: antialiased;
+}
+.ms-root h1, .ms-root h2, .ms-root h3, .ms-root h4, .ms-root p, .ms-root ul {
+  margin: 0;
+  padding: 0;
+}
+/* globals.css sets `color: var(--ink)` directly on bare h1-h5 selectors (for
+   the rest of the app, which is mostly dark text on light pages) — a directly
+   declared color on the element always beats an ancestor's inherited color,
+   so every microsite heading rendered inside a themed section (light OR dark)
+   was silently forced dark regardless of what the section's own color style
+   said. Reset headings back to inheriting from whichever section wraps them. */
+.ms-root h1, .ms-root h2, .ms-root h3, .ms-root h4, .ms-root h5 {
+  color: inherit;
+}
+.ms-root ul { list-style: none; }
+.ms-root button { font: inherit; cursor: pointer; }
+.ms-root img { max-width: 100%; display: block; }
+
+/* Navbar links jump to section ids — keep the target clear of the sticky bar. */
+.ms-root section[id] { scroll-margin-top: 64px; }
+
+/* The hero's photo track scrolls sideways but shouldn't show a scrollbar. */
+.ms-noscrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.ms-noscrollbar::-webkit-scrollbar { display: none; }
+
+.ms-serif { font-family: 'Playfair Display', serif; }
+
+/* thin gold scrollbar accents used inside horizontal scroll sections */
+.ms-scrollbar::-webkit-scrollbar { height: 4px; }
+.ms-scrollbar::-webkit-scrollbar-thumb { background: #B89B5E; border-radius: 4px; }
+.ms-scrollbar::-webkit-scrollbar-track { background: transparent; }
