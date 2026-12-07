@@ -9,7 +9,9 @@ import { Mail, Lock, Eye, EyeOff, Shield, Users, Home, Inbox, ArrowRight } from 
 import './staff.css';
 
 const STAFF_ROLES = ['employee', 'admin'];
-// demo staff accounts of the local seed; shown only by the local dev server
+// demo accounts are listed in local development, and on a deployed site only when VITE_SHOW_DEMO_LOGINS=true is set at build time
+const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+// demo staff accounts of the local seed
 const DEMO_STAFF = [
   { label: 'Employee', email: 'staff@demo.com', note: 'owners, agents, builders and service providers assigned' },
   { label: 'Admin', email: 'admin@demo.com', note: 'opens the admin dashboard' },
@@ -117,7 +119,7 @@ export default function StaffLogin() {
             {busy ? <><span className="spinner" /> Signing in…</> : cooldown > 0 ? <>Try again in {waitText(cooldown)}</> : <>Sign in <ArrowRight /></>}
           </button>
 
-          {import.meta.env.DEV && (
+          {SHOW_DEMO && (
             <div className="demo-box">
               <b>Demo staff accounts</b>
               <p className="tiny muted">Password for both: <code>Test@123</code>. Click one to fill the form.</p>

@@ -43,14 +43,14 @@ for (const r of LOGIN_ROLES) {
 
   if (['owner', 'agent', 'builder', 'service', 'buyer', 'admin', 'employee'].includes(r)) {
     const wrongTab = r === 'owner' ? 'agent' : 'owner';
-    scenario({ ...base, id: `${P}-03`, title: 'Wrong account-type tab is refused', expected: `Using the ${wrongTab} tab for a ${r} account is refused with a clear message`, severity: 'Medium', url: `/login?role=${wrongTab}` },
+    scenario({ ...base, id: `${P}-03`, title: 'Wrong account-type tab still signs in to the right place', expected: `Using the ${wrongTab} tab for a ${r} account moves to the right tab and signs in, landing on ${home}`, severity: 'Medium', url: `/login?role=${wrongTab}` },
       async ({ page }) => {
         await page.goto(`/login?role=${wrongTab}`);
         await page.getByPlaceholder('you@example.com').fill(ROLES[r].email!);
         await page.getByPlaceholder('Enter your password').fill(ROLES[r].password || PASSWORD);
         await page.locator('form').getByRole('button', { name: /^Login/ }).click();
-        await expect(page.getByText(/is registered as/)).toBeVisible();
-        expect(pathOf(page)).toBe('/login');
+        await page.waitForURL((u) => u.pathname === home, { timeout: 20_000 });
+        expect(await page.evaluate(() => localStorage.getItem('rni_token'))).toBeTruthy();
       });
   }
 

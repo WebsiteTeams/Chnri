@@ -8,6 +8,9 @@ import RoleTabs, { roleInfo } from '../components/RoleTabs.jsx';
 import { Field, Notice } from '../components/ui.jsx';
 import { Mail, Lock, Eye, EyeOff, Shield, Cube, Handshake, ArrowRight } from '../components/Icons.jsx';
 
+// demo accounts are listed in local development, and on a deployed site only when VITE_SHOW_DEMO_LOGINS=true is set at build time
+const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+
 // every demo account of the local seed; `tab` is the login tab it belongs to (admin signs in through the staff form)
 const DEMO_ACCOUNTS = [
   { label: 'Buyer', email: 'buyer@demo.com', tab: 'buyer' },
@@ -56,7 +59,19 @@ export default function Login() {
     setBusy(true); setError(''); setErrors({});
     try {
       const payload = staffMode ? { email: form.email, password: form.password } : { ...form, role };
-      const loggedInUser = await login(payload);
+      let loggedInUser;
+      try {
+        loggedInUser = await login(payload);
+      } catch (err) {
+        // The server checks the password before the account type, so "registered as X" means the
+        // details are right and only the tab is wrong: move to the right tab and sign in once more.
+        const actual = err?.response?.status === 403 && String(err.response.data?.message || '').match(/registered as (\w+)/)?.[1];
+        if (!actual || actual === role || (staffMode && ['admin', 'employee'].includes(actual) === false)) throw err;
+        const toStaff = ['admin', 'employee'].includes(actual);
+        setStaffMode(toStaff);
+        if (!toStaff) setRole(actual);
+        loggedInUser = await login(toStaff ? { email: form.email, password: form.password } : { ...form, role: actual });
+      }
       toast.success(`Welcome back, ${loggedInUser.name.split(' ')[0]}!`);
       nav(destFor(loggedInUser), { replace: true });
     } catch (err) {
@@ -199,8 +214,8 @@ export default function Login() {
             </button>
           </form>
 
-          {/* the published demo logins exist only in local development */}
-          {import.meta.env.DEV && (
+          {/* demo logins: local development, or a deployed site that sets VITE_SHOW_DEMO_LOGINS */}
+          {SHOW_DEMO && (
             <>
               <div className="auth-sep">or</div>
 
