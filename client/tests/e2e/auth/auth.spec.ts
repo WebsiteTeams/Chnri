@@ -9,11 +9,17 @@ import { request } from '@playwright/test';
 const prefix = (r: RoleKey) => r.toUpperCase().replace('RENTAL-', 'RENTAL-');
 const tabFor = (r: RoleKey) => (r === 'rental-owner' ? 'owner' : ['owner', 'agent', 'builder', 'service'].includes(r) ? r : 'buyer');
 const staffForm = (r: RoleKey) => r === 'admin' || r === 'employee';
-const loginUrl = (r: RoleKey) => (staffForm(r) ? '/login?staff=1' : `/login?role=${tabFor(r)}`);
+const loginUrl = (r: RoleKey) => (staffForm(r) ? '/staff/login' : `/login?role=${tabFor(r)}`);
 const secured = (r: RoleKey) => (r === 'employee' ? '/staff' : r === 'buyer' || r.startsWith('rental-') ? '/account/enquiries' : '/dashboard');
 
 async function signIn(page: any, r: RoleKey, password = ROLES[r].password || PASSWORD) {
   await page.goto(loginUrl(r));
+  if (staffForm(r)) { // staff and admins have their own sign-in page
+    await page.getByPlaceholder('name@company.com').fill(ROLES[r].email!);
+    await page.getByPlaceholder('Your password').fill(password);
+    await page.locator('form').getByRole('button', { name: /^Sign in/ }).click();
+    return;
+  }
   await page.getByPlaceholder('you@example.com').fill(ROLES[r].email!);
   await page.getByPlaceholder('Enter your password').fill(password);
   await page.locator('form').getByRole('button', { name: /^Login/ }).click();
@@ -27,7 +33,8 @@ for (const r of LOGIN_ROLES) {
   scenario({ ...base, id: `${P}-01`, title: 'Valid login', expected: `Signing in with correct details lands on ${home} and keeps the person signed in`, severity: 'Critical', cross: r === 'owner' || r === 'admin', url: loginUrl(r) },
     async ({ page }) => {
       await signIn(page, r);
-      await page.waitForURL((u) => u.pathname === home, { timeout: 20_000 });
+      // an admin signing in on the staff page goes straight to the admin dashboard
+      await page.waitForURL((u) => u.pathname === home || (r === 'admin' && u.pathname === ROLES[r].dashboard), { timeout: 20_000 });
       await settle(page);
       expect(await page.evaluate(() => localStorage.getItem('rni_token'))).toBeTruthy();
       await expect(page.locator('.usermenu-btn').first()).toBeVisible();
@@ -37,11 +44,11 @@ for (const r of LOGIN_ROLES) {
     async ({ page }) => {
       await signIn(page, r, 'Wrong-Password-1!');
       await expect(page.getByText(/Incorrect email \/ mobile number or password/)).toBeVisible();
-      expect(pathOf(page)).toBe('/login');
+      expect(pathOf(page)).toBe(staffForm(r) ? '/staff/login' : '/login');
       expect(await page.evaluate(() => localStorage.getItem('rni_token'))).toBeNull();
     });
 
-  if (['owner', 'agent', 'builder', 'service', 'buyer', 'admin', 'employee'].includes(r)) {
+  if (['owner', 'agent', 'builder', 'service', 'buyer'].includes(r)) {
     const wrongTab = r === 'owner' ? 'agent' : 'owner';
     scenario({ ...base, id: `${P}-03`, title: 'Wrong account-type tab still signs in to the right place', expected: `Using the ${wrongTab} tab for a ${r} account moves to the right tab and signs in, landing on ${home}`, severity: 'Medium', url: `/login?role=${wrongTab}` },
       async ({ page }) => {
@@ -51,6 +58,21 @@ for (const r of LOGIN_ROLES) {
         await page.locator('form').getByRole('button', { name: /^Login/ }).click();
         await page.waitForURL((u) => u.pathname === home, { timeout: 20_000 });
         expect(await page.evaluate(() => localStorage.getItem('rni_token'))).toBeTruthy();
+      });
+  }
+
+  if (staffForm(r)) {
+    scenario({ ...base, id: `${P}-03`, title: 'Staff on the customer login are pointed to the staff page', expected: `A ${r} account on the customer login is not signed in; the error offers a link to the separate Staff / Admin login`, severity: 'Medium', url: '/login' },
+      async ({ page }) => {
+        await page.goto('/login?role=buyer');
+        await page.getByPlaceholder('you@example.com').fill(ROLES[r].email!);
+        await page.getByPlaceholder('Enter your password').fill(ROLES[r].password || PASSWORD);
+        await page.locator('form').getByRole('button', { name: /^Login/ }).click();
+        const link = page.getByRole('link', { name: 'Go to the Staff / Admin login' });
+        await expect(link).toBeVisible();
+        await link.click();
+        await page.waitForURL(/\/staff\/login/);
+        expect(await page.evaluate(() => localStorage.getItem('rni_token'))).toBeNull();
       });
   }
 
@@ -174,10 +196,10 @@ scenario({ ...pub, id: 'AUTH-PUB-08', title: 'Rejected account', expected: 'Sign
 
 scenario({ ...pub, id: 'AUTH-PUB-09', title: 'Employee on a temporary password', expected: 'Every staff page except the password page sends the employee to change it first; the API refuses everything else', severity: 'High', url: '/staff' },
   async ({ page }) => {
-    await page.goto('/login?staff=1');
-    await page.getByPlaceholder('you@example.com').fill(QA.staffTemp.email);
-    await page.getByPlaceholder('Enter your password').fill(QA.staffTemp.password);
-    await page.locator('form').getByRole('button', { name: /^Login/ }).click();
+    await page.goto('/staff/login');
+    await page.getByPlaceholder('name@company.com').fill(QA.staffTemp.email);
+    await page.getByPlaceholder('Your password').fill(QA.staffTemp.password);
+    await page.locator('form').getByRole('button', { name: /^Sign in/ }).click();
     await page.waitForURL(/\/staff\/profile\?first=1/);
     await page.goto('/staff/users');
     await page.waitForURL(/\/staff\/profile\?first=1/);

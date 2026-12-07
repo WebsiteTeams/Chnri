@@ -477,4 +477,18 @@ describe('buyer enquiry outbox', () => {
     assert.equal(r.json.data[0].temperature, undefined);
     assert.deepEqual(leaks(r.text), []);
   });
+
+  test('lists each listing once, with a count, and pages the result', async () => {
+    const Lead = require('../src/models/Lead');
+    const live = await Property.find({ status: 'active' }).limit(3).lean();
+    await Lead.deleteMany({ sender: u.buyer._id });
+    for (const p of live) {
+      for (let i = 0; i < 2; i++) await Lead.create({ receiver: p.user, sender: u.buyer._id, property: p._id, name: 'P', phone: '7999999950', status: 'new' });
+    }
+    const r = await api('GET', '/leads?limit=2', { token: t.buyer });
+    assert.equal(r.json.total, live.length, 'two enquiries about one property are one row');
+    assert.equal(r.json.data.length, Math.min(2, live.length));
+    assert.ok(r.json.data.every((l) => l.enquiry_count === 2));
+    assert.equal(r.json.pages, Math.ceil(live.length / 2));
+  });
 });

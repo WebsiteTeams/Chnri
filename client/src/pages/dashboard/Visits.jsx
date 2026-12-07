@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import api, { errMsg } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
-import { Empty, LoadError, Modal, PageLoader, Stars } from '../../components/ui.jsx';
-import FlowRunner from '../../components/bots/FlowRunner.jsx';
+import { Empty, LoadError, Modal, PageLoader, Pagination, Stars } from '../../components/ui.jsx';
+import FlowRunner, { clock } from '../../components/bots/FlowRunner.jsx';
 import { titleCase } from '../../utils/format.js';
 import { Calendar, Phone, Whatsapp, Check, X, Star } from '../../components/Icons.jsx';
 
@@ -13,6 +13,7 @@ const STATUS_CLS = {
   cancelled: 'badge-outline', 'no-show': 'badge-red',
 };
 const SLOT_LABEL = { morning: 'Morning 9–12', afternoon: 'Afternoon 12–4', evening: 'Evening 4–7' };
+const PAGE_SIZE = 8;
 const CLOSED = ['cancelled', 'completed', 'no-show'];
 const dayPart = (date, options) => new Date(date).toLocaleDateString('en-IN', { ...options, timeZone: 'UTC' });
 /** Today where the user is, in the same YYYY-MM-DD form as `visit_on`. */
@@ -33,6 +34,7 @@ export default function Visits() {
   const [feedbackFor, setFeedbackFor] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [page, setPage] = useState(1);
 
   // a failed request is shown as a failure, never as "no visits"
   const load = () => {
@@ -63,6 +65,11 @@ export default function Visits() {
     if (filter === 'cancelled') return ['cancelled', 'no-show'].includes(v.status);
     return v.status === filter;
   });
+
+  useEffect(() => { setPage(1); }, [filter]);
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const pageRows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   async function setStatus(visit, status) {
     setBusyId(visit.id);
@@ -102,7 +109,7 @@ export default function Visits() {
           </div>
 
           <div className="stack" style={{ gap: 12 }}>
-            {shown.map((v) => {
+            {pageRows.map((v) => {
               const isHost = v.host_id === user.id;
               const busy = busyId === v.id;
               return (
@@ -115,7 +122,7 @@ export default function Visits() {
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="row" style={{ gap: 7, flexWrap: 'wrap' }}>
                       <span className={`badge ${STATUS_CLS[v.status]}`}>{titleCase(v.status)}</span>
-                      <span className="tiny muted">{SLOT_LABEL[v.slot]}</span>
+                      <span className="tiny muted">{v.visit_time ? clock(v.visit_time) : SLOT_LABEL[v.slot]}</span>
                       {v.rating && (
                         <span className="row" style={{ gap: 4 }}>
                           <Stars value={v.rating} />
@@ -169,7 +176,7 @@ export default function Visits() {
                       <>
                         <a className="btn btn-xs btn-outline" href={`tel:${v.phone}`}><Phone /></a>
                         <a className="btn btn-xs btn-outline" target="_blank" rel="noopener noreferrer"
-                           href={`https://wa.me/91${v.phone}?text=${encodeURIComponent(`Hi ${v.name}, about your site visit for "${v.property_title}" on ${v.visit_on}.`)}`}>
+                           href={`https://wa.me/91${v.phone}?text=${encodeURIComponent(`Hi ${v.name}, about your site visit for "${v.property_title}" on ${v.visit_on}${v.visit_time ? ` at ${clock(v.visit_time)}` : ''}.`)}`}>
                           <Whatsapp />
                         </a>
                       </>
@@ -184,6 +191,7 @@ export default function Visits() {
               );
             })}
             {shown.length === 0 && <p className="small muted center">No visits in this view.</p>}
+            <Pagination page={current} pages={pages} onChange={(n) => { setPage(n); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
           </div>
         </>
       )}

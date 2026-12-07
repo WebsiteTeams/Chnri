@@ -109,6 +109,21 @@ describe('site visits and feedback', () => {
     assert.equal(r.json.data[0].property_available, false);
   });
 
+  test('a visit takes a time between 9 AM and 6 PM and keeps it', async () => {
+    const ok = await book(t.buyer, { slot: undefined, visit_time: '14:30', visit_on: '2099-05-05', phone: '7300000010' });
+    assert.equal(ok.status, 201, ok.text);
+    const list = await api('GET', '/bots/visits', { token: t.buyer });
+    const mine = list.json.data.find((v) => v.visit_on === '2099-05-05');
+    assert.equal(mine.visit_time, '14:30');
+    assert.equal(mine.slot, 'afternoon');
+    assert.equal((await book(t.buyer, { slot: undefined, visit_time: '08:30', visit_on: '2099-05-06', phone: '7300000011' })).status, 422);
+    assert.equal((await book(t.buyer, { slot: undefined, visit_time: '18:30', visit_on: '2099-05-06', phone: '7300000011' })).status, 422);
+    assert.equal((await book(t.buyer, { slot: undefined, visit_on: '2099-05-06', phone: '7300000011' })).status, 422, 'a time or a slot is needed');
+    const times = await api('GET', '/bots/visit-times?date=2099-05-06');
+    assert.equal(times.json.data.times[0], '09:00');
+    assert.equal(times.json.data.times.at(-1), '18:00');
+  });
+
   test('bad dates, ids and statuses are refused', async () => {
     assert.equal((await book(t.buyer, { visit_on: '2099-13-45', phone: '7300000002' })).status, 422);
     assert.equal((await book(t.buyer, { visit_on: '2099-02-30', phone: '7300000002' })).status, 422);

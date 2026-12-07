@@ -23,11 +23,17 @@ export const field = (page: Page, label: string | RegExp) =>
 
 export const pathOf = (page: Page) => new URL(page.url()).pathname;
 
-/** Signs in through the real login form. `staff` uses the Staff / Admin form. */
+/** Signs in through the real login form. `staff` uses the separate /staff/login page. */
 export async function loginThroughForm(page: Page, email: string, password: string, opts: { staff?: boolean; tab?: string } = {}) {
+  if (opts.staff) { // staff and admins have their own page
+    await page.goto('/staff/login');
+    await page.getByPlaceholder('name@company.com').fill(email);
+    await page.getByPlaceholder('Your password').fill(password);
+    await page.locator('form').getByRole('button', { name: /^Sign in/ }).click();
+    return;
+  }
   await page.goto('/login');
-  if (opts.staff) await page.getByRole('button', { name: 'Staff / Admin login' }).click();
-  else if (opts.tab) await page.getByRole('tab', { name: new RegExp(opts.tab, 'i') }).or(page.getByRole('button', { name: new RegExp(`^${opts.tab}`, 'i') })).first().click();
+  if (opts.tab) await page.getByRole('tab', { name: new RegExp(opts.tab, 'i') }).or(page.getByRole('button', { name: new RegExp(`^${opts.tab}`, 'i') })).first().click();
   await page.getByPlaceholder('you@example.com').fill(email);
   await page.getByPlaceholder('Enter your password').fill(password);
   await page.locator('form').getByRole('button', { name: /^Login/ }).click();

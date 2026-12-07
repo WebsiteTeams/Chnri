@@ -7,6 +7,9 @@ import { anonymous, asRole, json } from '../helpers/api';
 const pub = { role: 'public' as const, area: 'public' };
 const PRIVATE_KEYS = ['owner_min_price', 'ownerMinPrice', 'owner_minimum', 'survey_number', 'door_number', 'owner_info', 'passwordHash', 'password_hash', 'sealed'];
 
+// how many times a name appears in a JSON text
+const leads_count = (text: string, name: string) => text.split(name).length - 1;
+
 let cache: { props?: any[]; services?: any[]; projects?: any[] } = {};
 async function data() {
   if (cache.props) return cache as Required<typeof cache>;
@@ -195,8 +198,11 @@ scenario({ ...pub, id: 'PUB-ENQ-03', feature: 'Enquiry form', title: 'A valid en
     test.skip(!role, `Listing owner "${ownerName}" is not one of the signed-in test roles`);
     const leads = await json(await (await asRole(role)).get('/leads/mine'));
     expect(JSON.stringify(leads)).toContain(name);
+    // a repeat enquiry about the same listing joins the same lead instead of making a second one
     const again = await (await anonymous()).post('/leads', { name, phone, property_id: target.id, consent: true });
-    expect([409, 422, 429]).toContain(again.status());
+    expect([200, 201, 409, 422, 429]).toContain(again.status());
+    const after = JSON.stringify(await json(await (await asRole(role)).get('/leads/mine?limit=100')));
+    expect(after.split(name).length - 1, 'one lead for this person and listing').toBe(leads_count(JSON.stringify(leads), name));
   });
 
 scenario({ ...pub, id: 'PUB-PROJ-01', feature: 'Projects', title: 'Projects list and detail', expected: 'Projects are listed, a card opens its page, and the page shows builder and price information', severity: 'High', cross: true, url: '/projects' },
@@ -332,8 +338,11 @@ scenario({ ...pub, id: 'PUB-SERV-06', feature: 'Service enquiry', title: 'Enquir
     await expect(page.getByRole('heading', { name: 'Enquiry sent!' })).toBeVisible();
     const leads = JSON.stringify(await json(await (await asRole('service')).get('/leads/mine?limit=100')));
     expect(leads).toContain(name);
+    // a repeat enquiry about the same service joins the same lead instead of making a second one
     const again = await (await anonymous()).post('/leads', { name, phone, service_id: s.id, consent: true });
-    expect([409, 422, 429]).toContain(again.status());
+    expect([200, 201, 409, 422, 429]).toContain(again.status());
+    const after = JSON.stringify(await json(await (await asRole('service')).get('/leads/mine?limit=100')));
+    expect(after.split(name).length - 1, 'one lead for this person and service').toBe(leads_count(leads, name));
   });
 
 scenario({ ...pub, id: 'PUB-SERV-07', feature: 'Service enquiry', title: 'Service enquiry without consent', expected: 'The server refuses a service enquiry that has no consent', severity: 'Medium', url: '/api/leads' },
@@ -395,4 +404,20 @@ scenario({ ...pub, id: 'PUB-404-01', feature: 'Unknown pages', title: 'Unknown a
     await page.goto('/no-such-page-at-all');
     await expect(page.getByText('This page has been sold')).toBeVisible();
     await expect(page.getByRole('link', { name: /Back home/ })).toBeVisible();
+  });
+
+scenario({ ...pub, feature: 'Home page', id: 'PUB-HOME-SHOWCASE', title: 'Highlighted projects with an older server', expected: 'If the server has no highlighted-projects route (404) those sections are left out and the rest of the page works; a real failure (no connection) still shows the retry box', severity: 'Medium', url: '/' },
+  async ({ page }) => {
+    await page.route('**/api/home/showcase', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) }));
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Top rated agents' })).toBeVisible();
+    await expect(page.getByText('We could not load the highlighted projects')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Featured projects' })).toHaveCount(0);
+
+    await page.unroute('**/api/home/showcase');
+    await page.route('**/api/home/showcase', (route) => route.abort('failed'));
+    await page.goto('/');
+    await expect(page.getByText('We could not load the highlighted projects')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   });

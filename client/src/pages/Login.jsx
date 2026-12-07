@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { errMsg, errFields } from '../api/client.js';
@@ -18,7 +18,6 @@ const DEMO_ACCOUNTS = [
   { label: 'Agent', email: 'agent@demo.com', tab: 'agent' },
   { label: 'Builder', email: 'builder@demo.com', tab: 'builder' },
   { label: 'Service provider', email: 'service@demo.com', tab: 'service' },
-  { label: 'Admin', email: 'admin@demo.com', staff: true },
 ];
 
 const POINTS = [
@@ -34,7 +33,6 @@ export default function Login() {
   const toast = useToast();
 
   const [role, setRole] = useState(params.get('role') || 'buyer');
-  const [staffMode, setStaffMode] = useState(params.get('staff') === '1');
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
   const [error, setError] = useState(params.get('expired') ? 'Your session expired. Please login again.' : '');
@@ -58,7 +56,7 @@ export default function Login() {
     if (busy || cooldown > 0) return; // one request at a time; the server enforces the wait regardless
     setBusy(true); setError(''); setErrors({});
     try {
-      const payload = staffMode ? { email: form.email, password: form.password } : { ...form, role };
+      const payload = { ...form, role };
       let loggedInUser;
       try {
         loggedInUser = await login(payload);
@@ -66,11 +64,9 @@ export default function Login() {
         // The server checks the password before the account type, so "registered as X" means the
         // details are right and only the tab is wrong: move to the right tab and sign in once more.
         const actual = err?.response?.status === 403 && String(err.response.data?.message || '').match(/registered as (\w+)/)?.[1];
-        if (!actual || actual === role || (staffMode && ['admin', 'employee'].includes(actual) === false)) throw err;
-        const toStaff = ['admin', 'employee'].includes(actual);
-        setStaffMode(toStaff);
-        if (!toStaff) setRole(actual);
-        loggedInUser = await login(toStaff ? { email: form.email, password: form.password } : { ...form, role: actual });
+        if (!actual || actual === role || ['admin', 'employee'].includes(actual)) throw err;
+        setRole(actual);
+        loggedInUser = await login({ ...form, role: actual });
       }
       toast.success(`Welcome back, ${loggedInUser.name.split(' ')[0]}!`);
       nav(destFor(loggedInUser), { replace: true });
@@ -89,23 +85,20 @@ export default function Login() {
 
   /** Fills in a demo account and switches to the tab or form it signs in through. */
   function useDemo(account) {
-    const a = account || DEMO_ACCOUNTS.find((x) => (staffMode ? x.staff : x.tab === role)) || DEMO_ACCOUNTS[1];
-    setStaffMode(!!a.staff);
+    const a = account || DEMO_ACCOUNTS.find((x) => x.tab === role) || DEMO_ACCOUNTS[1];
     if (a.tab) setRole(a.tab);
     setForm({ email: a.email, password: 'Test@123' });
     setError(''); setErrors({});
   }
 
-  function toggleStaffMode() {
-    setStaffMode((s) => !s);
-    setError(''); setErrors({});
-  }
+  // staff and admins sign in on their own page; an old /login?staff=1 link goes there
+  if (params.get('staff') === '1') return <Navigate to="/staff/login" replace />;
 
   return (
-    <div className="auth-wrap">
+    <div className="auth-wrap auth-premium">
       <aside className="auth-side">
         <div>
-          <span className="eyebrow" style={{ color: 'var(--gold-400)' }}>Welcome back</span>
+          <span className="auth-eyebrow"><i /> Welcome back</span>
           <h2>Your property journey continues here.</h2>
           <p>
             Manage listings, track enquiries and close deals faster — all from one dashboard
@@ -138,39 +131,30 @@ export default function Login() {
 
       <div className="auth-main">
         <div className="auth-card">
-          <div className="row-between" style={{ alignItems: 'flex-start' }}>
+          <div className="auth-head">
             <div>
+              <span className="auth-kicker">Sign in</span>
               <h1>Login to your account</h1>
-              <p className="muted">
-                {staffMode ? 'Sign in with your staff or admin account.' : 'Choose your account type and continue.'}
-              </p>
+              <p className="muted">Choose your account type and continue.</p>
             </div>
-            <button type="button" className="small gold strong" onClick={toggleStaffMode} style={{ whiteSpace: 'nowrap' }}>
-              {staffMode ? '← Back to account login' : 'Staff / Admin login'}
-            </button>
+            <Link to="/staff/login" className="auth-switch">Staff / Admin login</Link>
           </div>
 
-          {!staffMode && (
-            <>
-              <RoleTabs value={role} onChange={setRole} className="mb-3 mt-3" />
-              <div className="alert alert-info mb-3" style={{ padding: '10px 14px' }}>
-                <span className="tiny"><b>{info.title}</b> — {info.blurb}</span>
-              </div>
-            </>
-          )}
-          {staffMode && <div className="mt-3" />}
+          <RoleTabs value={role} onChange={setRole} className="mb-3 mt-3" />
+          <div className="alert alert-info mb-3" style={{ padding: '10px 14px' }}>
+            <span className="tiny"><b>{info.title}</b> — {info.blurb}</span>
+          </div>
 
           <form onSubmit={submit} className="stack">
             {error && (
               <Notice type="err">
                 {error}{cooldown > 0 && ` You can try again in ${waitText(cooldown)}.`}
-                {!staffMode && /registered as (admin|employee)/i.test(error) && (
+                {/registered as (admin|employee)/i.test(error) && (
                   <>
                     {' '}
-                    <button type="button" className="strong" style={{ textDecoration: 'underline' }}
-                            onClick={toggleStaffMode}>
-                      Switch to Staff / Admin login
-                    </button>
+                    <Link to="/staff/login" className="strong" style={{ textDecoration: 'underline' }}>
+                      Go to the Staff / Admin login
+                    </Link>
                   </>
                 )}
               </Notice>
@@ -189,13 +173,10 @@ export default function Login() {
                 <Lock />
                 <input className={`input ${errors.password ? 'invalid' : ''}`}
                        type={show ? 'text' : 'password'} value={form.password} onChange={set('password')}
-                       placeholder="Enter your password" autoComplete="current-password" required
-                       style={{ paddingRight: 44 }} />
-                <button type="button" onClick={() => setShow((s) => !s)}
-                        aria-label={show ? 'Hide password' : 'Show password'}
-                        style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)' }}>
-                  {show ? <EyeOff style={{ width: 18, height: 18, color: 'var(--muted)' }} />
-                        : <Eye style={{ width: 18, height: 18, color: 'var(--muted)' }} />}
+                       placeholder="Enter your password" autoComplete="current-password" required />
+                <button type="button" className="auth-eye" onClick={() => setShow((s) => !s)}
+                        aria-label={show ? 'Hide password' : 'Show password'}>
+                  {show ? <EyeOff /> : <Eye />}
                 </button>
               </div>
             </Field>
@@ -203,14 +184,11 @@ export default function Login() {
             <div className="row-between" style={{ marginTop: -4 }}>
               <label className="checkline"><input type="checkbox" defaultChecked /> Keep me signed in</label>
               {/* there is no self-service reset yet, so this says what actually works */}
-              {staffMode
-                ? <span className="small muted">Forgot it? Ask your administrator to reset it.</span>
-                : <Link to="/contact" className="small gold strong">Forgot password? Contact support</Link>}
+              <Link to="/contact" className="small gold strong">Forgot password? Contact support</Link>
             </div>
 
             <button className="btn btn-primary btn-block btn-lg" disabled={busy || cooldown > 0}>
-              {busy ? <><span className="spinner" /> Signing in…</> : cooldown > 0 ? <>Try again in {waitText(cooldown)}</> : staffMode
-                ? <>Login <ArrowRight /></> : <>Login as {info.label} <ArrowRight /></>}
+              {busy ? <><span className="spinner" /> Signing in…</> : cooldown > 0 ? <>Try again in {waitText(cooldown)}</> : <>Login as {info.label} <ArrowRight /></>}
             </button>
           </form>
 
@@ -238,12 +216,10 @@ export default function Login() {
             </>
           )}
 
-          {!staffMode && (
-            <p className="center small muted mt-3">
-              New to RNI Realestate?{' '}
-              <Link to={`/register?role=${role}`} className="gold strong">Create a free account</Link>
-            </p>
-          )}
+          <p className="center small muted mt-3">
+            New to RNI Realestate?{' '}
+            <Link to={`/register?role=${role}`} className="gold strong">Create a free account</Link>
+          </p>
         </div>
       </div>
     </div>

@@ -190,19 +190,34 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
   if (req.user.role !== 'buyer') throw new HttpError(403, 'This is the buyer outbox — see your received enquiries at GET /leads/mine.');
 
   const filter = { sender: req.user._id };
-  if (req.query.status) filter.status = req.query.status;
-  if (req.query.source) filter.source = req.query.source;
+  if (req.query.status) filter.status = String(req.query.status);
+  if (req.query.source) filter.source = String(req.query.source);
 
-  const rows = await Lead.find(filter)
+  const all = await Lead.find(filter)
     .populate('property', 'title slug coverImage')
     .populate('project', 'name slug')
     .populate('service', 'title')
     .populate('bankAuction', 'property.title')
     .sort({ createdAt: -1 })
-    .limit(200)
+    .limit(500)
     .lean();
 
-  res.json({ data: rows.map(sentLead) });
+  // One row per listing: asking about the same thing again (before duplicate
+  // enquiries were merged, or after the repeat window) is the same enquiry in
+  // the buyer's list, shown once with its latest status and a count.
+  const byListing = new Map();
+  for (const l of all) {
+    const target = l.property || l.project || l.service || l.bankAuction;
+    const key = target ? String(target._id || target) : `general:${l.source}`;
+    const seen = byListing.get(key);
+    if (seen) { seen.count += 1; seen.first = l.createdAt; } else byListing.set(key, { lead: l, count: 1, first: l.createdAt });
+  }
+  const rows = [...byListing.values()].map(({ lead, count, first }) => ({ ...sentLead(lead), enquiry_count: count, first_enquired_at: first }));
+
+  const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+  const pages = Math.max(1, Math.ceil(rows.length / limit));
+  const page = Math.min(pages, Math.max(1, parseInt(req.query.page, 10) || 1));
+  res.json({ data: rows.slice((page - 1) * limit, page * limit), page, pages, total: rows.length });
 }));
 
 /* ==================================================================== CRM

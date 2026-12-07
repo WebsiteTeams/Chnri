@@ -17,9 +17,10 @@ scenario({ ...base, id: 'BUYER-DASH-01', feature: 'Signed-in navigation', area: 
     await expectHealthy(page);
     await page.locator('.usermenu-btn').first().click();
     const menu = page.locator('.usermenu .dropdown');
-    for (const item of ['My Enquiries', 'My Site Visits', 'Shortlist', 'Rental Management', 'Account Settings', 'Log out']) await expect.soft(menu.getByText(item).first(), item).toBeVisible();
+    for (const item of ['My Enquiries', 'My Site Visits', 'Shortlist', 'Account Settings', 'Log out']) await expect.soft(menu.getByText(item).first(), item).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Rental Management' })).toHaveCount(0);
     await expect(menu.getByRole('link', { name: /^Dashboard$/ })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Post Property' })).toHaveCount(0);
+    await expect(page.locator('header').getByRole('link', { name: 'Post Property' })).toHaveCount(0);
     // buyers have no public profile page: linking them there only shows "Profile not found"
     await expect(menu.getByRole('link', { name: 'Public Profile' })).toHaveCount(0);
   });
@@ -55,6 +56,49 @@ scenario({ ...base, id: 'BUYER-ENQ-01', feature: 'Enquiries', title: 'A signed-i
     await page.goto('/account/enquiries');
     await expectHealthy(page);
     await expect(page.getByText(target.title).first()).toBeVisible();
+  });
+
+scenario({ ...base, id: 'BUYER-VISIT-BOT-01', feature: 'Site visit assistant', title: 'The assistant asks for a day and a time between 9 AM and 6 PM', expected: 'A later day offers 9:00 AM to 6:00 PM in half hours; picking a time books the visit with that time', severity: 'High', url: '/property/:slug' },
+  async ({ page }) => {
+    const props = (await json(await (await anonymous()).get('/properties?limit=12'))).data as any[];
+    const book = page.getByRole('button', { name: 'Book a site visit' }).first();
+    for (const target of props) { // a listing that is still open for visits
+      await page.goto(`/property/${target.slug}`);
+      await expectHealthy(page);
+      if (await book.waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+    }
+    await book.click();
+    const feed = page.locator('.bot-feed');
+    await expect(feed.getByText('Which day works for you?')).toBeVisible();
+    // a day well ahead, so the whole 9 to 6 grid is open whatever the time now
+    await feed.locator('.flow-option').nth(5).click();
+    await expect(feed.getByText('What time suits you?')).toBeVisible();
+    const times = feed.locator('.flow-times .flow-option');
+    await expect(times).toHaveCount(19);
+    await expect(times.first()).toHaveText('9:00 AM');
+    await expect(times.last()).toHaveText('6:00 PM');
+    await times.filter({ hasText: /^2:30 PM$/ }).click();
+    await feed.getByPlaceholder('Full name').fill('Visit Bot Buyer');
+    await feed.getByRole('button', { name: 'Next' }).click();
+    await feed.getByPlaceholder('10 digit mobile').fill('9811100077');
+    await feed.getByRole('button', { name: 'Next' }).click();
+    await feed.getByRole('button', { name: 'Skip' }).click();
+    await feed.getByRole('button', { name: 'Request visit' }).click();
+    await expect(feed.getByText(/Visit requested for .* at 14:30/)).toBeVisible();
+    const mine = (await json(await (await asRole('buyer')).get('/bots/visits'))).data as any[];
+    expect(mine.some((v) => v.visit_time === '14:30' && v.slot === 'afternoon')).toBe(true);
+  });
+
+scenario({ ...base, id: 'BUYER-ENQ-PAGE-01', feature: 'Enquiries', title: 'My enquiries are paged and each listing appears once', expected: 'The API pages the enquiries a buyer sent and never lists one property twice', severity: 'Medium', url: '/account/enquiries' },
+  async ({ page }) => {
+    const api = await asRole('buyer');
+    const r = await json(await api.get('/leads?limit=1'));
+    expect(r.pages).toBe(r.total || 1);
+    const ids = (await json(await api.get(`/leads?limit=50`))).data.map((l: any) => l.property_id || l.project_id || l.service_id || l.bank_auction_id || l.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    await page.goto('/account/enquiries?page=1');
+    await expectHealthy(page);
+    await expect(page.getByRole('heading', { name: 'My enquiries' })).toBeVisible();
   });
 
 scenario({ ...base, id: 'BUYER-PW-01', feature: 'Password', title: 'Change password through Account settings', expected: 'The password change form saves, the new password signs in, the old one no longer does', severity: 'High', url: '/account/settings' },
@@ -109,6 +153,7 @@ scenario({ ...base, id: 'BUYER-PUB-01', feature: 'Navigation: Public Profile', a
     await expect(menu.getByRole('link', { name: 'Public Profile' })).toHaveCount(0);
     await expect(menu.locator('a[href^="/profile/"]')).toHaveCount(0);
     // the mobile drawer must not reintroduce it either
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('.nav-burger').click();
     await expect(page.locator('.drawer').getByRole('link', { name: 'Public Profile' })).toHaveCount(0);
   });

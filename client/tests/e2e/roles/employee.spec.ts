@@ -102,10 +102,10 @@ scenario({ ...base, id: 'EMP-PW-01', feature: 'Change password', title: 'First s
     const body = await json(made);
     const page = await (await browser.newContext({ storageState: SIGNED_OUT })).newPage();
     try {
-      await page.goto('/login?staff=1');
-      await page.getByPlaceholder('you@example.com').fill(email);
-      await page.getByPlaceholder('Enter your password').fill(body.meta.temporaryPassword);
-      await page.locator('form').getByRole('button', { name: /^Login/ }).click();
+      await page.goto('/staff/login');
+      await page.getByPlaceholder('name@company.com').fill(email);
+      await page.getByPlaceholder('Your password').fill(body.meta.temporaryPassword);
+      await page.locator('form').getByRole('button', { name: /^Sign in/ }).click();
       await page.waitForURL(/\/staff\/profile\?first=1/);
       await field(page, 'Current password').fill(body.meta.temporaryPassword);
       await field(page, /^New password/).fill('Another-Strong-Pass-5!');

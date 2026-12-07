@@ -72,7 +72,12 @@ export default function Home() {
 
   function loadShowcase() {
     setShowcaseFailed(false);
-    api.get('/home/showcase').then((r) => setShowcase(r.data.data)).catch(() => setShowcaseFailed(true));
+    api.get('/home/showcase').then((r) => setShowcase(r.data.data)).catch((e) => {
+      // an older server does not have this route at all (404): there is nothing to show, so the sections stay out of the page.
+      // Any other failure (no connection, a server error) is a real problem and keeps the retry box.
+      if (e?.response?.status === 404) setShowcase({ elite_properties: [], featured_projects: [], trending_projects: [] });
+      else setShowcaseFailed(true);
+    });
   }
 
   useEffect(() => {

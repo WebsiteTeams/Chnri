@@ -10,18 +10,21 @@
  * Steps are sent to the client so the wording lives in one place.
  */
 
+const { istNow, CLOSE } = require('./visitTime');
+
 const CITIES = ['Chennai', 'Bengaluru', 'Coimbatore', 'Hyderabad', 'Madurai', 'Trichy', 'Salem'];
 
-/** Next 14 days, excluding today if it's already late. */
+/** Next 14 days in India, starting today while there is still a visit time left. */
 function visitDates() {
   const out = [];
-  const now = new Date();
-  const start = now.getHours() >= 18 ? 1 : 0;
+  const { date, minutes } = istNow();
+  const [y, m, d0] = date.split('-').map(Number);
+  const start = minutes > CLOSE ? 1 : 0;
   for (let i = start; i < start + 14; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const d = new Date(Date.UTC(y, m - 1, d0 + i));
     out.push({
-      value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`,
-      label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }),
+      value: d.toISOString().slice(0, 10),
+      label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }),
     });
   }
   return out;
@@ -92,17 +95,13 @@ const FLOWS = {
   /* -------------------------------------------------------- site visit */
   visit: {
     title: 'Book a site visit',
-    intro: 'Pick a day and slot that suits you. The advertiser confirms within a few hours.',
+    intro: 'Pick a day and time that suits you. The advertiser confirms within a few hours.',
     submitLabel: 'Request visit',
     steps: [
       { key: 'visit_on', type: 'choice', question: 'Which day works for you?', options: visitDates },
       {
-        key: 'slot', type: 'choice', question: 'What time of day?',
-        options: [
-          { value: 'morning', label: 'Morning (9 AM – 12 PM)' },
-          { value: 'afternoon', label: 'Afternoon (12 – 4 PM)' },
-          { value: 'evening', label: 'Evening (4 – 7 PM)' },
-        ],
+        key: 'visit_time', type: 'time', question: 'What time suits you?',
+        help: 'Visits are available from 9 AM to 6 PM. Times today start from now.',
       },
       { key: 'name', type: 'text', question: 'Your name?', placeholder: 'Full name' },
       { key: 'phone', type: 'phone', question: 'Mobile number?', placeholder: '10 digit mobile' },

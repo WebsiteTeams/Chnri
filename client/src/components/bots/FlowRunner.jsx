@@ -129,6 +129,8 @@ export default function FlowRunner({ flow: flowName, extra = {}, onSubmit, onDon
 
           {step.type === 'budget' && <BudgetStep onPick={answer} />}
 
+          {step.type === 'time' && <TimeStep date={answers.visit_on} onPick={answer} />}
+
           {['text', 'phone', 'email'].includes(step.type) && (
             <form className="flow-input" onSubmit={submitText}>
               <input
@@ -176,6 +178,7 @@ function labelFor(step, value) {
     const [min, max] = String(value).split('-');
     return max ? `${money(min)} – ${money(max)}` : `Up to ${money(min)}`;
   }
+  if (step.type === 'time') return value ? clock(value) : null;
   if (step.options) return step.options.find((o) => String(o.value) === String(value))?.label ?? value;
   return value;
 }
@@ -210,6 +213,35 @@ function BudgetStep({ onPick }) {
           <button key={value} className="flow-option" onClick={() => onPick(value)}>{label}</button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** "14:30" as "2:30 PM". */
+export function clock(hhmm) {
+  const [h, m] = String(hhmm).split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** The times still open on the chosen day, from the server's clock: from now on today, 9 AM to 6 PM otherwise. */
+function TimeStep({ date, onPick }) {
+  const [times, setTimes] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    setTimes(null); setError('');
+    api.get('/bots/visit-times', { params: { date } })
+      .then((r) => live && setTimes(r.data.data.times))
+      .catch((e) => live && setError(errMsg(e, 'Could not load the available times')));
+    return () => { live = false; };
+  }, [date]);
+
+  if (error) return <Notice type="err">{error}</Notice>;
+  if (!times) return <div className="bot-loading"><span className="spinner spinner-dark" /><span className="small muted">Checking times…</span></div>;
+  if (times.length === 0) return <p className="small muted">No visit times are left on this day. Go back and pick another day.</p>;
+  return (
+    <div className="flow-options flow-times">
+      {times.map((t) => <button key={t} className="flow-option" onClick={() => onPick(t)}>{clock(t)}</button>)}
     </div>
   );
 }

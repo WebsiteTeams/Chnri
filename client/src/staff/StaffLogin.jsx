@@ -83,8 +83,8 @@ export default function StaffLogin() {
       <main className="staff-login-main">
         <form className="staff-login-card card" onSubmit={submit} noValidate>
           <div className="staff-login-mobile-logo"><LogoMark size={38} /></div>
-          <h2>Staff sign in</h2>
-          <p className="muted small">Use the email your administrator registered for you.</p>
+          <h2>Staff &amp; admin sign in</h2>
+          <p className="muted small">For RNI employees and administrators. Use the email registered for you.</p>
 
           {user && !STAFF_ROLES.includes(user.role) && (
             <Notice type="info">You are signed in with a customer account on this browser. Signing in here switches to your staff account.</Notice>

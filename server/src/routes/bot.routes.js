@@ -19,6 +19,7 @@ const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { asyncHandler, nn, HttpError, objectId } = require('../utils/helpers');
 const leadNotes = require('../services/leadNotes');
 const { enquirableProperty, openLead } = require('../services/enquiry');
+const visitTime = require('../services/visitTime');
 const flows = require('../services/flows');
 const leadEngine = require('../services/leadEngine');
 const recommend = require('../services/recommend');
@@ -120,6 +121,13 @@ router.post('/qualify', optionalAuth, asyncHandler(async (req, res) => {
   });
 }));
 
+// The visit times still open on a day, from the server's clock (India time).
+router.get('/visit-times', asyncHandler(async (req, res) => {
+  const date = String(req.query.date || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new HttpError(422, 'Pick a date');
+  res.json({ data: { date, times: visitTime.timesFor(date), open: '09:00', close: '18:00' } });
+}));
+
 router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
   const d = z.object({
     property_id: objectId('Invalid property'),
@@ -128,19 +136,26 @@ router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
     email: z.string().email().optional().or(z.literal('')),
     visit_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date')
       .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v), 'Pick a real date'),
-    slot: z.enum(['morning', 'afternoon', 'evening']),
+    visit_time: z.string().regex(/^\d{2}:\d{2}$/, 'Pick a time').optional(),
+    slot: z.enum(['morning', 'afternoon', 'evening']).optional(),
     notes: z.string().max(500).optional().or(z.literal('')),
-  }).parse(req.body);
+  }).refine((v) => v.visit_time || v.slot, { message: 'Pick a time', path: ['visit_time'] }).parse(req.body);
+  if (d.visit_time) {
+    const problem = visitTime.timeProblem(d.visit_on, d.visit_time);
+    if (problem) throw new HttpError(422, problem);
+    d.slot = visitTime.slotOf(d.visit_time);
+  }
+  const when = d.visit_time ? `${d.visit_on} at ${d.visit_time}` : `${d.visit_on} (${d.slot})`;
 
   const property = await enquirableProperty(d.property_id, 'user title slug locality city');
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = visitTime.istNow().date;
   if (d.visit_on < today) throw new HttpError(422, 'Pick a date in the future');
 
   const dupe = await SiteVisit.findOne({ property: property._id, phone: d.phone, visitOn: new Date(d.visit_on) }).select('_id').lean();
   if (dupe) throw new HttpError(409, 'You already have a visit booked for this property on that day');
 
-  const visitNote = `Site visit requested for ${d.visit_on} (${d.slot}).${d.notes ? ` Note: ${d.notes}` : ''}`;
+  const visitNote = `Site visit requested for ${when}.${d.notes ? ` Note: ${d.notes}` : ''}`;
   const { lead: leadRow, created: leadCreated } = await openLead({
     receiver: property.user,
     sender: req.user ? req.user._id : null,
@@ -167,6 +182,7 @@ router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
     phone: d.phone,
     email: nn(d.email),
     visitOn: new Date(d.visit_on),
+    visitTime: d.visit_time,
     slot: d.slot,
     notes: nn(d.notes),
   });
@@ -176,11 +192,11 @@ router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
   await notify.notify({
     user_id: property.user, kind: 'visit',
     title: `Site visit requested — ${d.name}`,
-    body: `${property.title} on ${d.visit_on} (${d.slot}). Confirm or suggest another time.`,
+    body: `${property.title} on ${when}. Confirm or suggest another time.`,
     link: '/dashboard/visits', property_id: property._id,
   });
 
-  const body = `Hi ${d.name}, your site visit request for "${property.title}" on ${d.visit_on} (${d.slot}) `
+  const body = `Hi ${d.name}, your site visit request for "${property.title}" on ${when} `
     + `has been sent to the advertiser. You'll get a confirmation shortly. — RNI Realestate`;
   await notify.queueMessage({
     channel: 'whatsapp', to: d.phone, body, template: 'visit-request',
@@ -198,7 +214,7 @@ router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
       visit_id: visit._id,
       status: 'requested',
       whatsapp_link: notify.whatsappLink(d.phone, body),
-      message: `Visit requested for ${d.visit_on} (${d.slot}). The advertiser will confirm shortly.`,
+      message: `Visit requested for ${when}. The advertiser will confirm shortly.`,
     },
   });
 }));
@@ -245,6 +261,7 @@ function shapeVisit(v, feedback, userId) {
     phone: v.phone,
     email: v.email || null,
     visit_on: day(v.visitOn),
+    visit_time: v.visitTime || null,
     slot: v.slot,
     status: v.status,
     notes: v.notes || null,
@@ -307,7 +324,7 @@ router.patch('/visits/:id', requireAuth, asyncHandler(async (req, res) => {
   }
 
   if (status === 'confirmed') {
-    const body = `Good news ${visit.name} — your site visit is confirmed for ${day(visit.visitOn)} (${visit.slot}).`;
+    const body = `Good news ${visit.name} — your site visit is confirmed for ${day(visit.visitOn)} ${visit.visitTime ? `at ${visit.visitTime}` : `(${visit.slot})`}.`;
     await notify.queueMessage({
       channel: 'whatsapp', to: visit.phone, body, template: 'visit-confirmed',
       lead_id: visit.lead, property_id: visit.property, created_by: req.user._id,

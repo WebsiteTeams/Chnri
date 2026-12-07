@@ -10,6 +10,7 @@ const siteVisitSchema = new mongoose.Schema(
     phone: { type: String, required: true, trim: true, maxlength: 20 },
     email: { type: String, trim: true, lowercase: true, maxlength: 160 },
     visitOn: { type: Date, required: true, index: true },
+    visitTime: { type: String, match: /^\d{2}:\d{2}$/ }, // HH:MM, India time, 09:00 to 18:00
     slot: { type: String, enum: ['morning', 'afternoon', 'evening'], required: true },
     notes: { type: String, trim: true, maxlength: 500 },
     status: { type: String, enum: ['requested', 'confirmed', 'completed', 'cancelled', 'no-show'], default: 'requested' },

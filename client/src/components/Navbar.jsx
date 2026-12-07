@@ -98,7 +98,6 @@ export default function Navbar() {
                         <Link to="/account/enquiries"><Inbox /> My Enquiries</Link>
                         <Link to="/account/visits"><Inbox /> My Site Visits</Link>
                         <Link to="/account/shortlist"><Heart /> Shortlist</Link>
-                        <Link to="/rentals"><Dashboard /> Rental Management</Link>
                         <Link to="/account/settings"><Settings /> Account Settings</Link>
                       </>
                     ) : (
@@ -156,7 +155,7 @@ export default function Navbar() {
                     <NavLink to="/account/enquiries">My Enquiries</NavLink>
                     <NavLink to="/account/visits">My Site Visits</NavLink>
                     <NavLink to="/account/shortlist">Shortlist</NavLink>
-                    <NavLink to="/rentals">Rental Management</NavLink>
+                    <NavLink to="/account/settings">Account Settings</NavLink>
                   </>
                 ) : (
                   <>
