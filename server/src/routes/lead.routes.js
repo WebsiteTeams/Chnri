@@ -12,7 +12,7 @@ const { asyncHandler, nn, HttpError, objectId } = require('../utils/helpers');
 const leadEngine = require('../services/leadEngine');
 const notify = require('../services/notify');
 const leadNotes = require('../services/leadNotes');
-const { enquirableProperty, enquirableProject, openLead } = require('../services/enquiry');
+const { enquirableProperty, enquirableProject, enquirableBankAuction, openLead } = require('../services/enquiry');
 
 const STAGE_LABEL = {
   new: 'New', contacted: 'Contacted', 'visit-scheduled': 'Visit Scheduled',
@@ -33,6 +33,7 @@ const leadSchema = z.object({
   property_id: objectId('Invalid property').optional(),
   project_id: objectId('Invalid project').optional(),
   service_id: objectId('Invalid service').optional(),
+  bank_auction_id: objectId('Invalid auction property').optional(),
 });
 
 function shapeLead(doc) {
@@ -60,7 +61,9 @@ function shapeLead(doc) {
   } else {
     obj.service_id = obj.service ? String(obj.service) : null;
   }
-  delete obj.property; delete obj.project; delete obj.service;
+  obj.bank_auction_id = obj.bankAuction ? String(obj.bankAuction._id || obj.bankAuction) : null;
+  obj.bank_auction_title = obj.bankAuction?.property?.title || null;
+  delete obj.property; delete obj.project; delete obj.service; delete obj.bankAuction;
 
   obj.score_reasons = obj.scoreReasons || [];
   obj.assigned_to = obj.assignedTo ? String(obj.assignedTo) : null;
@@ -116,6 +119,11 @@ router.post('/', optionalAuth, asyncHandler(async (req, res) => {
   } else if (d.project_id) {
     const p = await enquirableProject(d.project_id);
     receiver_id = p.builder; source = 'project';
+  } else if (d.bank_auction_id) {
+    const l = await enquirableBankAuction(d.bank_auction_id);
+    // an enquiry about an auction is a request for information, never a bid or a registration
+    if (d.consent !== true) throw new HttpError(422, 'Please agree to be contacted about this enquiry');
+    receiver_id = l.submittedBy; source = 'bank-auction';
   } else if (d.service_id) {
     const s = await ServiceOffering.findById(d.service_id).populate('user', 'status approvalStatus').lean();
     if (!s || s.status !== 'active' || !canPublish(s.user)) throw new HttpError(404, 'Service not found');
@@ -136,6 +144,7 @@ router.post('/', optionalAuth, asyncHandler(async (req, res) => {
     property: d.property_id ? new mongoose.Types.ObjectId(d.property_id) : null,
     project: d.project_id ? new mongoose.Types.ObjectId(d.project_id) : null,
     service: d.service_id ? new mongoose.Types.ObjectId(d.service_id) : null,
+    bankAuction: d.bank_auction_id ? new mongoose.Types.ObjectId(d.bank_auction_id) : null,
     name: d.name,
     ...(d.consent ? { consentAt: new Date() } : {}),
     email: nn(d.email),
@@ -168,7 +177,7 @@ router.post('/', optionalAuth, asyncHandler(async (req, res) => {
 // The lister's notes, scoring, assignment and booking records stay with the lister.
 const SENT_FIELDS = ['id', 'source', 'status', 'name', 'email', 'phone', 'message', 'createdAt', 'created_at',
   'property_id', 'property_slug', 'property_title', 'property_cover_image', 'project_id', 'project_slug', 'project_name',
-  'service_id', 'service_title'];
+  'service_id', 'service_title', 'bank_auction_id', 'bank_auction_title'];
 const sentLead = (doc) => {
   const full = shapeLead(doc);
   return Object.fromEntries(SENT_FIELDS.filter((k) => full[k] !== undefined).map((k) => [k, full[k]]));
@@ -188,6 +197,7 @@ router.get('/', requireAuth, asyncHandler(async (req, res) => {
     .populate('property', 'title slug coverImage')
     .populate('project', 'name slug')
     .populate('service', 'title')
+    .populate('bankAuction', 'property.title')
     .sort({ createdAt: -1 })
     .limit(200)
     .lean();
@@ -210,6 +220,7 @@ router.get('/mine', requireAuth, asyncHandler(async (req, res) => {
     .populate('property', 'title slug coverImage')
     .populate('project', 'name slug')
     .populate('service', 'title')
+    .populate('bankAuction', 'property.title')
     .populate({ path: 'notes.author', select: 'name' })
     .sort({ createdAt: -1 })
     .limit(300)
@@ -222,6 +233,7 @@ router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
     .populate('property', 'title slug coverImage')
     .populate('project', 'name slug')
     .populate('service', 'title')
+    .populate('bankAuction', 'property.title')
     .populate({ path: 'notes.author', select: 'name' })
     .lean();
   if (!lead) throw new HttpError(404, 'Lead not found');

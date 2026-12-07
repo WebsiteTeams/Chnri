@@ -6,11 +6,11 @@ import { Field, Notice } from './ui.jsx';
 import { Phone, Whatsapp, CheckCircle } from './Icons.jsx';
 
 /**
- * Shared enquiry form. Pass exactly one of propertyId / projectId / serviceId
+ * Shared enquiry form. Pass exactly one of propertyId / projectId / serviceId / bankAuctionId
  * (or none for the general contact form).
  */
 export default function EnquiryForm({
-  propertyId, projectId, serviceId, contactPhone,
+  propertyId, projectId, serviceId, bankAuctionId, contactPhone,
   title = 'Interested in this property?',
   compact = false,
   messageLabel = 'Message',
@@ -49,7 +49,7 @@ export default function EnquiryForm({
       await api.post('/leads', {
         ...form,
         consent,
-        property_id: propertyId, project_id: projectId, service_id: serviceId,
+        property_id: propertyId, project_id: projectId, service_id: serviceId, bank_auction_id: bankAuctionId,
       });
       setSent(true);
       toast.success('Enquiry sent — the owner will contact you shortly.');

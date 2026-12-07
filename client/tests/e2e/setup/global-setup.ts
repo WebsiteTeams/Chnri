@@ -55,6 +55,11 @@ export default async function globalSetup(_config: FullConfig) {
   const org2 = await made(owner2, owner2.post('/rentals/organizations', { name: 'QA Other Organization' }));
   const prop2 = await made(owner2, owner2.post(`/rentals/organizations/${org2.id}/properties`, { name: 'QA Other PG', type: 'pg', address: { locality: 'Guindy', city: 'Chennai' } }));
   Object.assign(fixtures, { otherOrgId: org2.id, otherPropertyId: prop2.id });
+  // a plan with plenty of Bank Auction listings, which the browser tests grant to the people they create
+  const adminApi = await asAccount('admin@demo.com', PASSWORD);
+  const plan = await made(adminApi, adminApi.post('/admin/subscriptions/plans', { name: 'E2E Auction plan', bankAuctionListings: true, bankAuctionQuota: 500, periodDays: 365 }));
+  Object.assign(fixtures, { planId: plan.id });
+  await adminApi.dispose();
   fs.writeFileSync(path.join(AUTH_DIR, 'fixtures.json'), JSON.stringify(fixtures, null, 2));
   await owner.dispose(); await owner2.dispose();
 

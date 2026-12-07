@@ -244,6 +244,8 @@ async function seed() {
   await require('../models/PlotMap').deleteMany({});
   await require('../models/PlotMapUnit').deleteMany({});
   await require('../models/PublishedMap').deleteMany({});
+  for (const m of Object.values(require('../models/BankAuction')).filter((x) => x && x.deleteMany)) await m.deleteMany({});
+  for (const m of Object.values(require('../models/Subscription'))) await m.deleteMany({});
 
   const userIds = [];
   for (const u of USERS) {
@@ -268,6 +270,20 @@ async function seed() {
     userIds.push(user._id);
   }
   console.log(`  users: ${userIds.length}`);
+
+  // One plan and a grant for the demo owner and agent, so the Bank Auction submission form can be tried locally.
+  // These are settings, not listings: no bank auction property is invented.
+  const { SubscriptionPlan } = require('../models/Subscription');
+  const { grantPlan } = require('../services/subscription');
+  const plan = await SubscriptionPlan.create({ name: 'Bank Auction Standard', slug: 'bank-auction-standard', description: 'Up to 10 bank auction listings a year.', features: { bankAuctionListings: true }, bankAuctionQuota: 10, periodDays: 365 });
+  const demoUsers = await User.find({ email: { $in: ['owner@demo.com', 'agent@demo.com', 'builder@demo.com', 'service@demo.com'] } }).select('_id').lean();
+  for (const u of demoUsers) await grantPlan({ userId: u._id, plan, note: 'Demo data' });
+  console.log(`  subscription plan: ${plan.name}, granted to ${demoUsers.length}`);
+
+  // Sample bank auctions: two by the administrator and two by an official of each of three banks.
+  const adminUser = await User.findOne({ email: 'admin@demo.com' });
+  const auctions = await require('./seedBankAuctions').seedBankAuctions({ User, hash, admin: adminUser, plan });
+  console.log(`  bank auction properties: ${auctions.count} (${auctions.officials} bank officials)`);
 
   let propCount = 0;
   const msCount = { published: 0, draft: 0 };
@@ -450,6 +466,7 @@ async function seed() {
   console.log('   builder@demo.com  → Builder dashboard');
   console.log('   service@demo.com  → Services dashboard');
   console.log('   admin@demo.com    → Admin dashboard');
+  console.log('   sbi.official@demo.com / canara.official@demo.com / indianbank.official@demo.com → Bank officials (2 auction listings each)');
   console.log('   staff@demo.com    → Staff portal (sign in at /staff/login)');
 }
 

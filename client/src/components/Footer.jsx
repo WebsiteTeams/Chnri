@@ -11,6 +11,7 @@ const COLS = [
       { to: '/properties?type=plot', label: 'Plots & Land' },
       { to: '/properties?type=office,shop,warehouse', label: 'Commercial' },
       { to: '/projects', label: 'New Projects' },
+      { to: '/bank-auction-properties', label: 'Bank Auction Properties' },
     ],
   },
   {

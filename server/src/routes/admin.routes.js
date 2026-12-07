@@ -1317,6 +1317,11 @@ router.use(require('./admin-service-providers.routes'));
 
 router.use(require('./admin-home.routes'));
 
+/* ======================================================= bank auction properties */
+
+router.use('/bank-auctions', require('./admin-bank-auction.routes'));
+router.use('/subscriptions', require('./admin-subscription.routes'));
+
 /* ==================================================================== audit */
 
 router.get('/audit-logs', asyncHandler(async (req, res) => {

@@ -1,6 +1,7 @@
 import { test as base, expect, type Browser, type Page } from '@playwright/test';
 import { API_URL } from '../helpers/env';
 import { authFile, type RoleKey } from '../helpers/accounts';
+import { WEB_URL } from '../helpers/env';
 
 /**
  * The test object every spec uses. On top of Playwright's own, it watches each
@@ -16,14 +17,14 @@ const fastGoto = (page: Page) => {
   return page;
 };
 
-export type AsRole = (role: RoleKey, viewport?: { width: number; height: number }) => Promise<Page>;
+export type AsRole = (role: RoleKey | { token: string }, viewport?: { width: number; height: number }) => Promise<Page>;
 
 export const test = base.extend<{ monitor: void; as: AsRole }>({
   /** Opens another signed-in role in its own browser context. Its pages are screenshotted if the test fails, and closed afterwards. */
   as: async ({ browser }, use, testInfo) => {
     const opened: { page: Page; close: () => Promise<void> }[] = [];
     await use(async (role, viewport) => {
-      const context = await browser.newContext({ storageState: role === 'public' ? SIGNED_OUT : authFile(role), ...(viewport ? { viewport } : {}) });
+      const context = await browser.newContext({ storageState: typeof role === 'object' ? { cookies: [], origins: [{ origin: new URL(WEB_URL).origin, localStorage: [{ name: 'rni_token', value: role.token }] }] } : role === 'public' ? SIGNED_OUT : authFile(role), ...(viewport ? { viewport } : {}) });
       const page = fastGoto(await context.newPage());
       opened.push({ page, close: () => context.close() });
       return page;

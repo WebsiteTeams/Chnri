@@ -13,6 +13,7 @@ const LINKS = [
   { to: '/properties?purpose=sale', label: 'Buy' },
   { to: '/properties?purpose=rent', label: 'Rent' },
   { to: '/projects', label: 'New Projects' },
+  { to: '/bank-auction-properties', label: 'Bank Auction Properties' },
   { to: '/agents', label: 'Agents' },
   { to: '/builders', label: 'Builders' },
   { to: '/services', label: 'Services' },

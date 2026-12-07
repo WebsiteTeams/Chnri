@@ -82,8 +82,8 @@ const SEV_ORDER = ['Critical', 'High', 'Medium', 'Low', 'Informational'];
 const triageOf = (t) => triage[t.id] || null;
 const sevOf = (t) => triageOf(t)?.severity || t.severity;
 const mark = { Passed: 'Pass', Failed: 'FAIL', Blocked: 'Blocked', 'Not Executed': 'Not executed', 'Not Implemented': 'Not implemented', 'Not Applicable': 'Not applicable' };
-const AREA_ORDER = ['auth', 'dashboard', 'navigation', 'feature', 'public', 'service-provider', 'security', 'responsive'];
-const AREA_LABEL = { auth: 'Authentication', dashboard: 'Dashboard', navigation: 'Navigation', feature: 'Features', public: 'Public pages', 'service-provider': 'Service provider journey', security: 'Permissions and data isolation', responsive: 'Responsive layout' };
+const AREA_ORDER = ['auth', 'dashboard', 'navigation', 'feature', 'public', 'service-provider', 'bank-auction', 'security', 'responsive'];
+const AREA_LABEL = { auth: 'Authentication', dashboard: 'Dashboard', navigation: 'Navigation', feature: 'Features', public: 'Public pages', 'service-provider': 'Service provider journey', 'bank-auction': 'Bank auction properties', security: 'Permissions and data isolation', responsive: 'Responsive layout' };
 const byArea = (list) => [...list].sort((a, b) => AREA_ORDER.indexOf(a.area) - AREA_ORDER.indexOf(b.area) || a.id.localeCompare(b.id, 'en', { numeric: true }));
 const actual = (t) => (t.status === 'Passed' ? (t.flaky ? 'As expected (passed on a retry)' : 'As expected') : t.status === 'Failed' ? t.error || 'Failed' : t.skipReason || t.status);
 

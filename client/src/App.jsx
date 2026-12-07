@@ -75,6 +75,14 @@ const AdminUsers = lazy(() => import('./pages/dashboard/admin/AdminUsers.jsx'));
 const AdminUserDetail = lazy(() => import('./pages/dashboard/admin/AdminUserDetail.jsx'));
 const AdminProperties = lazy(() => import('./pages/dashboard/admin/AdminProperties.jsx'));
 const AdminProjects = lazy(() => import('./pages/dashboard/admin/AdminProjects.jsx'));
+const BankAuctions = lazy(() => import('./pages/BankAuctions.jsx'));
+const BankAuctionDetail = lazy(() => import('./auction-site/AuctionSite.jsx'));
+const MyBankAuctions = lazy(() => import('./pages/dashboard/BankAuctions.jsx'));
+const BankAuctionView = lazy(() => import('./pages/dashboard/BankAuctionView.jsx'));
+const BankAuctionForm = lazy(() => import('./pages/dashboard/BankAuctionForm.jsx'));
+const AdminBankAuctions = lazy(() => import('./pages/dashboard/admin/AdminBankAuctions.jsx'));
+const AdminBankAuctionDetail = lazy(() => import('./pages/dashboard/admin/AdminBankAuctionDetail.jsx'));
+const AdminSubscriptions = lazy(() => import('./pages/dashboard/admin/AdminSubscriptions.jsx'));
 const AdminHomePage = lazy(() => import('./pages/dashboard/admin/AdminHomePage.jsx'));
 const AdminServices = lazy(() => import('./pages/dashboard/admin/AdminServices.jsx'));
 const AdminLeads = lazy(() => import('./pages/dashboard/admin/AdminLeads.jsx'));
@@ -114,7 +122,7 @@ export default function App() {
   // sign-in and registration pages are a focused screen: the header stays, the site footer does not
   const isAuthPage = pathname === '/login' || pathname === '/register' || pathname.startsWith('/register/');
   const isMicrosite = pathname === '/property-microsite' || pathname.startsWith('/site/') || pathname.startsWith('/embed/')
-    || pathname.startsWith('/service/');
+    || pathname.startsWith('/service/') || /^\/bank-auction-properties\/[^/]+/.test(pathname);
 
   return (
     <>
@@ -147,6 +155,9 @@ export default function App() {
             <Route path="/agents" element={<People role="agent" />} />
             <Route path="/builders" element={<People role="builder" />} />
             <Route path="/profile/:id" element={<PublicProfile />} />
+
+            <Route path="/bank-auction-properties" element={<BankAuctions />} />
+            <Route path="/bank-auction-properties/:slug" element={<BankAuctionDetail />} />
 
             <Route path="/services" element={<Services />} />
             <Route path="/service/:idOrSlug" element={<ServiceDetail />} />
@@ -229,6 +240,20 @@ export default function App() {
                 <ProtectedRoute roles={['admin', 'employee']}><AdminProperties /></ProtectedRoute>} />
               <Route path="admin/properties/:id" element={
                 <ProtectedRoute roles={['admin', 'employee']}><AdminPropertyReview /></ProtectedRoute>} />
+              <Route path="bank-auctions" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><MyBankAuctions /></ProtectedRoute>} />
+              <Route path="bank-auctions/:id" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><BankAuctionView /></ProtectedRoute>} />
+              <Route path="bank-auction/new" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><BankAuctionForm /></RequireApproved></ProtectedRoute>} />
+              <Route path="bank-auction/:id/edit" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><BankAuctionForm /></RequireApproved></ProtectedRoute>} />
+              <Route path="admin/bank-auctions" element={
+                <ProtectedRoute roles={['admin']}><AdminBankAuctions /></ProtectedRoute>} />
+              <Route path="admin/bank-auctions/:id" element={
+                <ProtectedRoute roles={['admin']}><AdminBankAuctionDetail /></ProtectedRoute>} />
+              <Route path="admin/subscriptions" element={
+                <ProtectedRoute roles={['admin']}><AdminSubscriptions /></ProtectedRoute>} />
               <Route path="admin/home-page" element={
                 <ProtectedRoute roles={['admin']}><AdminHomePage /></ProtectedRoute>} />
               <Route path="admin/projects" element={

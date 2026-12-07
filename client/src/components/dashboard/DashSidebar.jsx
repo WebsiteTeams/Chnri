@@ -41,6 +41,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
       { to: '/dashboard/service/new', label: user.role === 'service' ? 'Add New Service' : 'Add Service', icon: Plus, locked: isPending },
     ] : []),
     ...(user.role !== 'employee' ? [{ to: '/dashboard/leads', label: user.role === 'service' ? 'Enquiries / Leads' : 'Leads', icon: Inbox }] : []),
+    ...(['owner', 'agent', 'builder', 'service'].includes(user.role) ? [{ to: '/dashboard/bank-auctions', label: 'Bank Auctions', icon: Document }] : []),
     { to: '/dashboard/visits', label: 'Site Visits', icon: Calendar },
     { to: '/dashboard/favorites', label: 'Shortlist', icon: Heart },
     { to: '/rentals', label: 'Rental Management', icon: Key },
@@ -56,6 +57,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
   const adminLinks = (isAdmin || isEmployee) ? [
     { to: '/dashboard/admin', label: isAdmin ? 'Admin Overview' : 'Overview', icon: Chart, end: true },
     ...(isAdmin ? [{ to: '/dashboard/admin/home-page', label: 'Home Page', icon: Home }] : []),
+    ...(isAdmin ? [{ to: '/dashboard/admin/bank-auctions', label: 'Bank Auctions', icon: Document }, { to: '/dashboard/admin/subscriptions', label: 'Plans & Subscriptions', icon: Shield }] : []),
     ...(isAdmin ? [{ to: '/dashboard/admin/employees', label: 'Employees', icon: Users }] : []),
     { to: '/dashboard/admin/users', label: isAdmin ? 'Manage Users' : 'Assigned Users', icon: Users },
     ...(portals.some((p) => p === 'owner' || p === 'agent' || p === 'builder')

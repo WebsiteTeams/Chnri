@@ -24,6 +24,7 @@ const PROPERTIES: NavItem[] = [
   { label: 'Post Property', to: '/dashboard/property/new' },
   { label: 'Microsites', to: '/dashboard/microsites' },
 ];
+const BANK_AUCTIONS: NavItem = { label: 'Bank Auctions', to: '/dashboard/bank-auctions' };
 const PROJECTS: NavItem[] = [
   { label: 'My Projects', to: '/dashboard/projects' },
   { label: 'Add Project', to: '/dashboard/project/new' },
@@ -32,6 +33,8 @@ const PROJECTS: NavItem[] = [
 export const ADMIN_LINKS: NavItem[] = [
   { label: 'Admin Overview', to: '/dashboard/admin' },
   { label: 'Home Page', to: '/dashboard/admin/home-page' },
+  { label: 'Bank Auctions', to: '/dashboard/admin/bank-auctions' },
+  { label: 'Plans & Subscriptions', to: '/dashboard/admin/subscriptions' },
   { label: 'Employees', to: '/dashboard/admin/employees' },
   { label: 'Manage Users', to: '/dashboard/admin/users' },
   { label: 'Manage Properties', to: '/dashboard/admin/properties' },
@@ -57,13 +60,13 @@ export const STAFF_LINKS: NavItem[] = [
 ];
 
 export const SIDEBAR: Partial<Record<RoleKey, NavItem[]>> = {
-  owner: [OVERVIEW, ...PROPERTIES, ...TAIL, ACCOUNT, PUBLIC_PROFILE],
-  agent: [OVERVIEW, ...PROPERTIES, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/agent/verification' }, PUBLIC_PROFILE],
-  builder: [OVERVIEW, ...PROPERTIES, ...PROJECTS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/builder/verification' }, PUBLIC_PROFILE],
+  owner: [OVERVIEW, ...PROPERTIES, BANK_AUCTIONS, ...TAIL, ACCOUNT, PUBLIC_PROFILE],
+  agent: [OVERVIEW, ...PROPERTIES, BANK_AUCTIONS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/agent/verification' }, PUBLIC_PROFILE],
+  builder: [OVERVIEW, ...PROPERTIES, ...PROJECTS, BANK_AUCTIONS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/builder/verification' }, PUBLIC_PROFILE],
   service: [
     OVERVIEW, { label: 'Verification', to: '/dashboard/service/verification' },
     { label: 'My Services', to: '/dashboard/services' }, { label: 'Add New Service', to: '/dashboard/service/new' },
-    { label: 'Enquiries / Leads', to: '/dashboard/leads' }, TAIL[1], TAIL[2], TAIL[3],
+    { label: 'Enquiries / Leads', to: '/dashboard/leads' }, BANK_AUCTIONS, TAIL[1], TAIL[2], TAIL[3],
     { label: 'Profile & Business', to: '/dashboard/profile' }, PUBLIC_PROFILE,
   ],
   admin: [
@@ -77,7 +80,7 @@ export const SIDEBAR: Partial<Record<RoleKey, NavItem[]>> = {
 /** What the person sees in the browser's navigation bar of the public site. */
 export const PUBLIC_NAV = [
   { label: 'Buy', href: '/properties?purpose=sale' }, { label: 'Rent', href: '/properties?purpose=rent' },
-  { label: 'New Projects', href: '/projects' }, { label: 'Agents', href: '/agents' },
+  { label: 'New Projects', href: '/projects' }, { label: 'Bank Auction Properties', href: '/bank-auction-properties' }, { label: 'Agents', href: '/agents' },
   { label: 'Builders', href: '/builders' }, { label: 'Services', href: '/services' },
 ];
 

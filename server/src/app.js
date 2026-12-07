@@ -105,6 +105,8 @@ app.use('/api/admin/properties', require('./routes/admin-properties.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/stats', require('./routes/stats.routes'));
 app.use('/api/home', require('./routes/home.routes'));
+app.use('/api/bank-auctions', require('./routes/bank-auction.routes'));
+app.use('/api/public/bank-auctions', require('./routes/public-bank-auction.routes'));
 app.use('/api/bots', require('./routes/bot.routes'));
 app.use('/api/upload', require('./routes/upload.routes'));
 app.use('/api/rentals', require('./routes/rental.routes'));
@@ -129,7 +131,8 @@ app.use((err, _req, res, _next) => {
     res.set('Retry-After', String(err.retryAfter));
     return res.status(status).json({ message: err.message, retry_after_seconds: err.retryAfter });
   }
-  res.status(status).json({ message: err.message || 'Something went wrong' });
+  // a machine-readable reason, for the few errors the interface reacts to (DUPLICATE_AUCTION, QUOTA_EXHAUSTED, ...)
+  res.status(status).json({ message: err.message || 'Something went wrong', ...(err instanceof HttpError && typeof err.code === 'string' ? { code: err.code } : {}) });
 });
 
 module.exports = app;

@@ -27,6 +27,15 @@ async function enquirableProject(projectId) {
   return project;
 }
 
+/** The bank auction listing, if the public may enquire on it: approved, published and not over. */
+async function enquirableBankAuction(id) {
+  const { BankAuctionProperty } = require('../models/BankAuction');
+  const l = /^[0-9a-fA-F]{24}$/.test(String(id)) ? await BankAuctionProperty.findOne({ _id: id, verificationStatus: 'APPROVED', publicationStatus: 'PUBLISHED' }).select('submittedBy auctionStatus').lean() : null;
+  if (!l) throw new HttpError(404, 'Auction property not found');
+  if (!['UPCOMING', 'LIVE'].includes(l.auctionStatus)) throw new HttpError(409, 'This auction is over, so it no longer takes enquiries');
+  return l;
+}
+
 /**
  * Creates the lead — or, when the same phone already has an open lead on the
  * same listing from the last 24 hours, returns that one instead.
@@ -39,7 +48,7 @@ async function enquirableProject(projectId) {
  * @returns {{ lead: object, created: boolean }}
  */
 async function openLead(doc) {
-  const listing = doc.property || doc.project || doc.service || 'general';
+  const listing = doc.property || doc.project || doc.service || doc.bankAuction || 'general';
   const dedupeKey = `${doc.phone}|${doc.source}|${listing}`;
 
   // A lead stops holding the key once it is closed or more than a day old, so
@@ -60,6 +69,7 @@ async function openLead(doc) {
       property: doc.property || null,
       project: doc.project || null,
       service: doc.service || null,
+      bankAuction: doc.bankAuction || null,
       status: { $nin: CLOSED_STATUSES },
       createdAt: { $gte: new Date(Date.now() - REPEAT_WINDOW_MS) },
     },
@@ -82,4 +92,4 @@ async function openLead(doc) {
   }
 }
 
-module.exports = { enquirableProperty, enquirableProject, openLead, UNLISTED, CLOSED_STATUSES };
+module.exports = { enquirableProperty, enquirableProject, enquirableBankAuction, openLead, UNLISTED, CLOSED_STATUSES };
