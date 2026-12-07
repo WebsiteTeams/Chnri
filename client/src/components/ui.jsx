@@ -1,4 +1,4 @@
-import { cloneElement, isValidElement, useId } from 'react';
+import { Children, cloneElement, isValidElement, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { initials } from '../utils/format.js';
 import { Alert, CheckCircle, Info, Inbox, ChevronLeft, ChevronRight } from './Icons.jsx';
@@ -76,7 +76,8 @@ function containsControl(node) {
  *  leaving everything else (classes, validation, wrappers) untouched. */
 function linkFirstControl(node, extra, state) {
   if (state.done || node == null || typeof node === 'boolean') return node;
-  if (Array.isArray(node)) return node.map((child) => linkFirstControl(child, extra, state));
+  // Children.map keeps the keys React needs when a list of children is rebuilt
+  if (Array.isArray(node)) return Children.map(node, (child) => linkFirstControl(child, extra, state));
   if (!isValidElement(node)) return node;
   if (isControl(node)) {
     state.done = true;

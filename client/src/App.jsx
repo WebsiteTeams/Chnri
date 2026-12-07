@@ -111,6 +111,8 @@ export default function App() {
   // marketing site's Navbar/Footer would double up on chrome.
   // …and so is an embedded map, which runs inside another website's iframe.
   // A service's page is its provider's own microsite, with its own header and footer.
+  // sign-in and registration pages are a focused screen: the header stays, the site footer does not
+  const isAuthPage = pathname === '/login' || pathname === '/register' || pathname.startsWith('/register/');
   const isMicrosite = pathname === '/property-microsite' || pathname.startsWith('/site/') || pathname.startsWith('/embed/')
     || pathname.startsWith('/service/');
 
@@ -303,7 +305,7 @@ export default function App() {
           </Routes>
         </Suspense>
       </main>
-      {!isDashboard && !isMicrosite && <Footer />}
+      {!isDashboard && !isMicrosite && !isAuthPage && <Footer />}
     </>
   );
 }
