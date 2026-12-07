@@ -8,8 +8,8 @@ import RoleTabs, { roleInfo } from '../components/RoleTabs.jsx';
 import { Field, Notice } from '../components/ui.jsx';
 import { Mail, Lock, Eye, EyeOff, Shield, Cube, Handshake, ArrowRight } from '../components/Icons.jsx';
 
-// demo accounts are listed in local development, and on a deployed site only when VITE_SHOW_DEMO_LOGINS=true is set at build time
-const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+// demo accounts are listed everywhere; set VITE_HIDE_DEMO_LOGINS=true at build time to hide them
+const SHOW_DEMO = import.meta.env.VITE_HIDE_DEMO_LOGINS !== 'true';
 
 // every demo account of the local seed; `tab` is the login tab it belongs to (admin signs in through the staff form)
 const DEMO_ACCOUNTS = [
@@ -214,7 +214,7 @@ export default function Login() {
             </button>
           </form>
 
-          {/* demo logins: local development, or a deployed site that sets VITE_SHOW_DEMO_LOGINS */}
+          {/* demo logins: shown unless VITE_HIDE_DEMO_LOGINS=true */}
           {SHOW_DEMO && (
             <>
               <div className="auth-sep">or</div>

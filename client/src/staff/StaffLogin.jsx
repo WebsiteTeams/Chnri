@@ -9,8 +9,8 @@ import { Mail, Lock, Eye, EyeOff, Shield, Users, Home, Inbox, ArrowRight } from 
 import './staff.css';
 
 const STAFF_ROLES = ['employee', 'admin'];
-// demo accounts are listed in local development, and on a deployed site only when VITE_SHOW_DEMO_LOGINS=true is set at build time
-const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+// demo accounts are listed everywhere; set VITE_HIDE_DEMO_LOGINS=true at build time to hide them
+const SHOW_DEMO = import.meta.env.VITE_HIDE_DEMO_LOGINS !== 'true';
 // demo staff accounts of the local seed
 const DEMO_STAFF = [
   { label: 'Employee', email: 'staff@demo.com', note: 'owners, agents, builders and service providers assigned' },
