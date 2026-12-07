@@ -42,6 +42,10 @@ export default function Navbar() {
     return () => document.removeEventListener('mousedown', onClick);
   }, []);
 
+  // Public profiles exist only for the marketplace roles below; buyers,
+  // admins and employees would land on "Profile not found".
+  const hasPublicProfile = !!user && ['owner', 'agent', 'builder', 'service'].includes(user.role);
+
   const isOn = (to) => {
     const [path, qs] = to.split('?');
     if (loc.pathname !== path) return false;
@@ -94,7 +98,6 @@ export default function Navbar() {
                         <Link to="/account/visits"><Inbox /> My Site Visits</Link>
                         <Link to="/account/shortlist"><Heart /> Shortlist</Link>
                         <Link to="/rentals"><Dashboard /> Rental Management</Link>
-                        <Link to={`/profile/${user.id}`}><User /> Public Profile</Link>
                         <Link to="/account/settings"><Settings /> Account Settings</Link>
                       </>
                     ) : (
@@ -102,7 +105,7 @@ export default function Navbar() {
                         <Link to="/dashboard"><Dashboard /> Dashboard</Link>
                         {user.role !== 'employee' && <Link to="/rentals"><Dashboard /> Rental Management</Link>}
                         <Link to="/dashboard/favorites"><Heart /> Shortlist</Link>
-                        <Link to={`/profile/${user.id}`}><User /> Public Profile</Link>
+                        {hasPublicProfile && <Link to={`/profile/${user.id}`}><User /> Public Profile</Link>}
                         <Link to="/dashboard/profile"><Settings /> Account Settings</Link>
                       </>
                     )}

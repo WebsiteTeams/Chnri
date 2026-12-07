@@ -75,7 +75,7 @@ function publicProperty(doc) {
     amenities: Array.isArray(p.amenities) ? p.amenities : (p.amenities ? [p.amenities] : []),
     cover_image: p.coverImage, tour_url: p.tourUrl, tour_provider: p.tourProvider,
     video_url: p.videoUrl, floor_plan_url: p.floorPlanUrl, rera_number: p.reraNumber,
-    is_featured: p.isFeatured, is_verified: p.isVerified, status: p.status,
+    is_featured: p.isFeatured, is_elite: !!p.isElite, is_verified: p.isVerified, status: p.status,
     availability: lifecycleOf(p).availability, availability_date: p.availabilityDate,
     views: p.views, created_at: p.createdAt, updated_at: p.updatedAt,
     location: group({ ...loc, street: loc.showStreet ? loc.street : undefined },

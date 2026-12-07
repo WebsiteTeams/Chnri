@@ -22,6 +22,7 @@ const { managesUserId } = require('../services/staffScope');
 const { contactAllowed, hideOwnerContact } = require('../services/listingAccess');
 const input = require('../services/propertyInput');
 const view = require('../services/propertyView');
+const { propertyCards } = require('../services/propertyCards');
 const life = require('../services/propertyLifecycle');
 const review = require('../services/propertyVerification');
 const store = require('../utils/fileStore');
@@ -44,16 +45,7 @@ const shapeImage = (i) => ({ id: String(i._id), url: i.url, sortOrder: i.sortOrd
 router.get('/', asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
   const { rows, total } = await searchListings(req.query, { skip: offset, limit });
-  // a few photos per card, in one query
-  const photos = await PropertyImage.find({ property: { $in: rows.map((r) => r._id) }, category: { $nin: ['floor-plan', 'layout-plan', 'panorama'] } })
-    .sort({ sortOrder: 1, _id: 1 }).select('property url').lean();
-  const byProperty = new Map();
-  for (const p of photos) byProperty.set(String(p.property), [...(byProperty.get(String(p.property)) || []), p.url]);
-  const data = rows.map((r) => {
-    const urls = byProperty.get(String(r._id)) || (r.coverImage ? [r.coverImage] : []);
-    const ordered = r.coverImage ? [r.coverImage, ...urls.filter((u) => u !== r.coverImage)] : urls;
-    return { ...view.publicProperty(r), photos: ordered.slice(0, 6), photo_count: ordered.length };
-  });
+  const data = await propertyCards(rows);
   res.json({ data, page, limit, total, pages: Math.ceil(total / limit) });
 }));
 

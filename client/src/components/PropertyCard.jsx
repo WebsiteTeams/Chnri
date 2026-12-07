@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { priceLabel, area, rupees, timeAgo, PURPOSE_LABEL, TYPE_LABEL, ROLE_LABEL } from '../utils/format.js';
 import { COMPARE_LIMIT, readCompare, subscribeCompare, toggleCompare } from '../utils/compare.js';
-import { MapPin, Bed, Bath, Ruler, Heart, Shield, Cube, Camera, Star, ChevronLeft, ChevronRight, ArrowRight, Layers } from './Icons.jsx';
+import { MapPin, Bed, Bath, Ruler, Heart, Shield, Cube, Camera, Star, ChevronLeft, ChevronRight, ArrowRight, Layers, Award } from './Icons.jsx';
 import { Avatar } from './ui.jsx';
 
 const FALLBACK = 'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=80';
@@ -56,6 +56,7 @@ export default function PropertyCard({ property: p, layout = 'grid', showFav = t
              onError={(e) => { e.currentTarget.src = FALLBACK; }} />
         <div className="pcard-tags">
           <span className="badge badge-gold">{PURPOSE_LABEL[p.purpose] || p.purpose}</span>
+          {!!p.is_elite && <span className="badge badge-navy"><Award /> Elite</span>}
           {!!p.is_featured && <span className="badge badge-navy"><Star /> Featured</span>}
           {!!p.is_verified && p.status !== 'pending' && <span className="badge badge-green"><Shield /> Verified</span>}
           {p.tour_url && <span className="badge badge-navy"><Cube /> 3D</span>}

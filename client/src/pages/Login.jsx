@@ -8,13 +8,15 @@ import RoleTabs, { roleInfo } from '../components/RoleTabs.jsx';
 import { Field, Notice } from '../components/ui.jsx';
 import { Mail, Lock, Eye, EyeOff, Shield, Cube, Handshake, ArrowRight } from '../components/Icons.jsx';
 
-const DEMO = {
-  buyer: 'buyer@demo.com',
-  owner: 'owner@demo.com',
-  agent: 'agent@demo.com',
-  builder: 'builder@demo.com',
-  service: 'service@demo.com',
-};
+// every demo account of the local seed; `tab` is the login tab it belongs to (admin signs in through the staff form)
+const DEMO_ACCOUNTS = [
+  { label: 'Buyer', email: 'buyer@demo.com', tab: 'buyer' },
+  { label: 'Owner', email: 'owner@demo.com', tab: 'owner' },
+  { label: 'Agent', email: 'agent@demo.com', tab: 'agent' },
+  { label: 'Builder', email: 'builder@demo.com', tab: 'builder' },
+  { label: 'Service provider', email: 'service@demo.com', tab: 'service' },
+  { label: 'Admin', email: 'admin@demo.com', staff: true },
+];
 
 const POINTS = [
   { icon: Shield, title: 'Verified listings', text: 'Documents and ownership checked before going live.' },
@@ -70,9 +72,13 @@ export default function Login() {
     }
   }
 
-  function useDemo() {
-    setForm({ email: staffMode ? 'admin@demo.com' : (DEMO[role] || DEMO.owner), password: 'Test@123' });
-    setError('');
+  /** Fills in a demo account and switches to the tab or form it signs in through. */
+  function useDemo(account) {
+    const a = account || DEMO_ACCOUNTS.find((x) => (staffMode ? x.staff : x.tab === role)) || DEMO_ACCOUNTS[1];
+    setStaffMode(!!a.staff);
+    if (a.tab) setRole(a.tab);
+    setForm({ email: a.email, password: 'Test@123' });
+    setError(''); setErrors({});
   }
 
   function toggleStaffMode() {
@@ -200,14 +206,19 @@ export default function Login() {
 
               <div className="demo-box">
                 <b>Demo accounts</b>
-                <div className="demo-row">
-                  <span><code>{staffMode ? 'admin@demo.com' : DEMO[role]}</code> / <code>Test@123</code></span>
-                  <button className="btn btn-xs btn-dark" onClick={useDemo}>Use</button>
-                </div>
-                <p className="tiny muted">
-                  {staffMode ? 'Platform admin demo login — employees sign in at /staff/login.'
-                             : 'Switch the tab above to try the owner, agent, builder or services dashboard.'}
-                </p>
+                <p className="tiny muted">Password for all: <code>Test@123</code>. Click one to fill the form.</p>
+                {DEMO_ACCOUNTS.map((a) => {
+                  const on = form.email === a.email;
+                  return (
+                    <div className="demo-row" key={a.email}>
+                      <span><b className="demo-role">{a.label}</b> <code>{a.email}</code></span>
+                      <button type="button" className={`btn btn-xs ${on ? 'btn-primary' : 'btn-dark'}`} onClick={() => useDemo(a)} aria-label={`Use the demo ${a.label} account`}>
+                        {on ? 'Selected' : 'Use'}
+                      </button>
+                    </div>
+                  );
+                })}
+                <p className="tiny muted">Staff sign in at <Link to="/staff/login" className="gold strong">/staff/login</Link>; employee accounts are made by the admin.</p>
               </div>
             </>
           )}

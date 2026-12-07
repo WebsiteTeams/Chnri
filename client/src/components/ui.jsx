@@ -1,3 +1,4 @@
+import { cloneElement, isValidElement, useId } from 'react';
 import { Link } from 'react-router-dom';
 import { initials } from '../utils/format.js';
 import { Alert, CheckCircle, Info, Inbox, ChevronLeft, ChevronRight } from './Icons.jsx';
@@ -58,12 +59,65 @@ export function Notice({ type = 'info', children }) {
 }
 
 /* ------------------------------------------------------------- Field */
+const isControl = (node) =>
+  typeof node?.type === 'string' && ['input', 'select', 'textarea'].includes(node.type);
+
+/** True when the field renders a native input/select/textarea, possibly inside
+ *  a wrapper such as .input-icon. Pill/button groups have none. */
+function containsControl(node) {
+  if (node == null || typeof node === 'boolean') return false;
+  if (Array.isArray(node)) return node.some(containsControl);
+  if (!isValidElement(node)) return false;
+  if (isControl(node)) return true;
+  return containsControl(node.props?.children);
+}
+
+/** Gives the first native control the field's id and accessibility props,
+ *  leaving everything else (classes, validation, wrappers) untouched. */
+function linkFirstControl(node, extra, state) {
+  if (state.done || node == null || typeof node === 'boolean') return node;
+  if (Array.isArray(node)) return node.map((child) => linkFirstControl(child, extra, state));
+  if (!isValidElement(node)) return node;
+  if (isControl(node)) {
+    state.done = true;
+    const describedBy = [node.props['aria-describedby'], extra['aria-describedby']]
+      .filter(Boolean).join(' ');
+    return cloneElement(node, {
+      ...extra,
+      id: node.props.id || extra.id,
+      required: node.props.required,
+      'aria-describedby': describedBy || undefined,
+    });
+  }
+  if (node.props?.children === undefined) return node;
+  return cloneElement(node, undefined, linkFirstControl(node.props.children, extra, state));
+}
+
 export function Field({ label, required, error, hint, className = '', children }) {
+  const id = useId();
+  const hasControl = containsControl(children);
+  const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+  const control = hasControl
+    ? linkFirstControl(children, {
+      id,
+      required: required || undefined,
+      'aria-required': required || undefined,
+      'aria-invalid': error ? true : undefined,
+      'aria-describedby': describedBy,
+    }, { done: false })
+    : children;
+
   return (
     <div className={`field ${className}`.trim()}>
-      {label && <label>{label}{required && <span className="req"> *</span>}</label>}
-      {children}
-      {error ? <span className="err">{error}</span> : hint ? <span className="hint">{hint}</span> : null}
+      {label && (
+        <label htmlFor={hasControl ? id : undefined}>
+          {label}{required && <span className="req" aria-hidden="true"> *</span>}
+        </label>
+      )}
+      {control}
+      {error
+        ? <span className="err" id={`${id}-error`}>{error}</span>
+        : hint ? <span className="hint" id={`${id}-hint`}>{hint}</span> : null}
     </div>
   );
 }

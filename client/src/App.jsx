@@ -75,6 +75,7 @@ const AdminUsers = lazy(() => import('./pages/dashboard/admin/AdminUsers.jsx'));
 const AdminUserDetail = lazy(() => import('./pages/dashboard/admin/AdminUserDetail.jsx'));
 const AdminProperties = lazy(() => import('./pages/dashboard/admin/AdminProperties.jsx'));
 const AdminProjects = lazy(() => import('./pages/dashboard/admin/AdminProjects.jsx'));
+const AdminHomePage = lazy(() => import('./pages/dashboard/admin/AdminHomePage.jsx'));
 const AdminServices = lazy(() => import('./pages/dashboard/admin/AdminServices.jsx'));
 const AdminLeads = lazy(() => import('./pages/dashboard/admin/AdminLeads.jsx'));
 const AdminMicrosites = lazy(() => import('./pages/dashboard/admin/AdminMicrosites.jsx'));
@@ -226,6 +227,8 @@ export default function App() {
                 <ProtectedRoute roles={['admin', 'employee']}><AdminProperties /></ProtectedRoute>} />
               <Route path="admin/properties/:id" element={
                 <ProtectedRoute roles={['admin', 'employee']}><AdminPropertyReview /></ProtectedRoute>} />
+              <Route path="admin/home-page" element={
+                <ProtectedRoute roles={['admin']}><AdminHomePage /></ProtectedRoute>} />
               <Route path="admin/projects" element={
                 <ProtectedRoute roles={['admin', 'employee']}><AdminProjects /></ProtectedRoute>} />
               <Route path="admin/services" element={

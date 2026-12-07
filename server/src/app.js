@@ -104,6 +104,7 @@ app.use('/api/service-provider', require('./routes/service-provider.routes'));
 app.use('/api/admin/properties', require('./routes/admin-properties.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/stats', require('./routes/stats.routes'));
+app.use('/api/home', require('./routes/home.routes'));
 app.use('/api/bots', require('./routes/bot.routes'));
 app.use('/api/upload', require('./routes/upload.routes'));
 app.use('/api/rentals', require('./routes/rental.routes'));

@@ -1,0 +1,72 @@
+{
+  "BUYER-DASH-01": {
+    "classification": "Application defect",
+    "severity": "Low",
+    "source": "client/src/components/Navbar.jsx (the Post Property button, lines 72 and 146)",
+    "note": "The header shows a \"Post Property\" button to a signed-in buyer. Buyers cannot post: the link goes to /dashboard/property/new, which sends buyers back to the home page, so the button does nothing useful.",
+    "fix": "Show the Post Property button only to roles that can post (owner, agent, builder, admin), or send a buyer to a page that explains how to become an owner."
+  },
+  "RESP-BUYER-375": {
+    "classification": "Application defect",
+    "severity": "Medium",
+    "source": "client/src/styles/globals.css lines 136-138 (.section and .section-sm)",
+    "note": "On phone widths the headings and cards of every buyer account page touch the screen edge. The pages use class=\"container section\"; the .section rule sets padding: 68px 0, which removes the 20px side padding that .container sets, so there is no side margin once the screen is narrower than the container.",
+    "fix": "Change .section and .section-sm to padding-block (or padding: 68px 20px) so the container keeps its side padding."
+  },
+  "RESP-BUYER-390": {
+    "classification": "Application defect",
+    "severity": "Medium",
+    "source": "client/src/styles/globals.css lines 136-138 (.section and .section-sm)",
+    "note": "On phone widths the headings and cards of every buyer account page touch the screen edge. The pages use class=\"container section\"; the .section rule sets padding: 68px 0, which removes the 20px side padding that .container sets, so there is no side margin once the screen is narrower than the container.",
+    "fix": "Change .section and .section-sm to padding-block (or padding: 68px 20px) so the container keeps its side padding."
+  },
+  "RESP-BUYER-430": {
+    "classification": "Application defect",
+    "severity": "Medium",
+    "source": "client/src/styles/globals.css lines 136-138 (.section and .section-sm)",
+    "note": "On phone widths the headings and cards of every buyer account page touch the screen edge. The pages use class=\"container section\"; the .section rule sets padding: 68px 0, which removes the 20px side padding that .container sets, so there is no side margin once the screen is narrower than the container.",
+    "fix": "Change .section and .section-sm to padding-block (or padding: 68px 20px) so the container keeps its side padding."
+  },
+  "BUYER-PUB-01": {
+    "classification": "Application defect",
+    "severity": "Low",
+    "source": "client/src/components/Navbar.jsx (account menu, Public Profile link); server/src/routes/user.routes.js (GET /users/:id)",
+    "note": "The buyer menu offers \"Public Profile\", but the page answers \"Profile not found\" because public profiles exist only for owners, agents, builders and service providers. The admin dashboard has the same dead link (ADMIN-NAV-14A and 14B).",
+    "fix": "Hide the Public Profile link for buyers and admins, or serve a basic profile page for them."
+  },
+  "BUYER-ACC-04": {
+    "classification": "Application defect",
+    "severity": "Informational",
+    "source": "client/src/pages/dashboard/Profile.jsx (headings and hints of the profile form)",
+    "note": "The Account settings page a buyer sees says the profile \"directly affects how many enquiries you get\" and asks them to say \"what you specialise in\". That wording is written for listers.",
+    "fix": "Show role-specific wording; for buyers keep only name, mobile, city and password."
+  },
+  "ADMIN-NAV-14A": {
+    "classification": "Application defect",
+    "severity": "Low",
+    "source": "client/src/components/dashboard/DashSidebar.jsx (Public profile link)",
+    "note": "The admin sidebar links to /profile/<admin id>, which answers \"Profile not found\".",
+    "fix": "Remove the link for admins."
+  },
+  "ADMIN-NAV-14B": {
+    "classification": "Application defect",
+    "severity": "Low",
+    "source": "client/src/components/dashboard/DashSidebar.jsx (Public profile link)",
+    "note": "The admin sidebar links to /profile/<admin id>, which answers \"Profile not found\".",
+    "fix": "Remove the link for admins."
+  },
+  "AUTH-PUB-14": {
+    "classification": "Application defect",
+    "severity": "Medium",
+    "source": "client/src/components/ui.jsx (Field component)",
+    "note": "The Field component renders <label> without htmlFor and does not wrap its input, so no form field in the application has an accessible name. Screen readers announce unnamed fields and tests cannot find fields by label.",
+    "fix": "Give Field an id (useId) and set htmlFor on the label and id on the control, or wrap the control in the label."
+  },
+  "PUB-PROJ-02": {
+    "classification": "Application defect",
+    "severity": "High",
+    "source": "server/src/routes/project.routes.js (shapeProject, GET / and GET /:idOrSlug)",
+    "note": "The public projects API returns the raw project record: survey_numbers (and, when set, landowner, village, taluk, review note) are in every public response. The values are empty in the test data, but the fields are public.",
+    "fix": "Return an allow-list of public fields, as /api/home/showcase does."
+  }
+}

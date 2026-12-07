@@ -2,3 +2,6 @@ node_modules
 dist
 .env
 .env.local
+# Playwright output; build-reports.mjs stays
+tests/e2e/reports/*
+!tests/e2e/reports/build-reports.mjs

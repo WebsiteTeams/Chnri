@@ -8,7 +8,8 @@ import PropertyCard from '../components/PropertyCard.jsx';
 import ProjectCard from '../components/ProjectCard.jsx';
 import AgentCard from '../components/AgentCard.jsx';
 import ServiceCard from '../components/ServiceCard.jsx';
-import { SkeletonGrid } from '../components/ui.jsx';
+import { LoadError, SkeletonGrid } from '../components/ui.jsx';
+import Carousel from '../components/Carousel.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   Shield, Handshake, Key, Cube, ArrowRight, Check, Star, Award, Users, Building,
@@ -36,23 +37,49 @@ const TESTIMONIALS = [
   { name: 'Vignesh Raman', role: 'Investor, Coimbatore', img: 'https://i.pravatar.cc/120?img=59', text: 'The RERA details and verified builder badges gave me the confidence to book an under-construction unit remotely.' },
 ];
 
+function ProjectShelf({ id, tinted, carousel, eyebrow, title, text, projects }) {
+  const cards = projects.map((p) => <ProjectCard key={p.id} project={p} />);
+  return (
+    <section className={`section ${tinted ? 'section-tint' : ''}`} aria-labelledby={id}>
+      <div className="container">
+        <div className="sec-head">
+          <div>
+            <span className="eyebrow">{eyebrow}</span>
+            <h2 id={id}>{title}</h2>
+            <p>{text}</p>
+          </div>
+          <Link to="/projects" className="btn btn-outline">All projects <ArrowRight /></Link>
+        </div>
+        {carousel
+          ? <Carousel label={title.toLowerCase()} perView={3}>{cards}</Carousel>
+          : <div className="grid g-3">{cards}</div>}
+      </div>
+    </section>
+  );
+}
+
 export default function Home() {
   const nav = useNavigate();
   const { isAuthed } = useAuth();
   const [stats, setStats] = useState(null);
   const [featured, setFeatured] = useState(null);
-  const [projects, setProjects] = useState(null);
+  const [showcase, setShowcase] = useState(null);
+  const [showcaseFailed, setShowcaseFailed] = useState(false);
   const [agents, setAgents] = useState(null);
   const [services, setServices] = useState(null);
   const [cities, setCities] = useState([]);
   const [role, setRole] = useState('owner');
 
+  function loadShowcase() {
+    setShowcaseFailed(false);
+    api.get('/home/showcase').then((r) => setShowcase(r.data.data)).catch(() => setShowcaseFailed(true));
+  }
+
   useEffect(() => {
     api.get('/stats/public').then((r) => setStats(r.data.data)).catch(() => setStats({}));
     api.get('/properties', { params: { featured: 'true', limit: 8 } })
       .then((r) => setFeatured(r.data.data)).catch(() => setFeatured([]));
-    api.get('/projects', { params: { featured: 'true', limit: 3 } })
-      .then((r) => setProjects(r.data.data)).catch(() => setProjects([]));
+    loadShowcase();
     api.get('/users', { params: { role: 'agent', limit: 4 } })
       .then((r) => setAgents(r.data.data)).catch(() => setAgents([]));
     api.get('/services', { params: { limit: 4 } })
@@ -152,6 +179,25 @@ export default function Home() {
         </div>
       </section>
 
+      {/* --------------------------------------------- elite properties */}
+      {showcase?.elite_properties.length > 0 && (
+        <section className="section section-elite" aria-labelledby="home-elite">
+          <div className="container">
+            <div className="sec-head">
+              <div>
+                <span className="eyebrow">Elite collection</span>
+                <h2 id="home-elite">Elite properties</h2>
+                <p>A selection of premium homes picked by our team.</p>
+              </div>
+              <Link to="/properties" className="btn btn-light">View all properties <ArrowRight /></Link>
+            </div>
+            <Carousel label="elite properties" perView={4}>
+              {showcase.elite_properties.map((p) => <PropertyCard key={p.id} property={p} />)}
+            </Carousel>
+          </div>
+        </section>
+      )}
+
       {/* --------------------------------------------------- why choose */}
       <section className="section section-tint">
         <div className="container">
@@ -202,23 +248,24 @@ export default function Home() {
       </section>
 
       {/* ---------------------------------------------------- projects */}
-      <section className="section section-tint">
-        <div className="container">
-          <div className="sec-head">
-            <div>
-              <span className="eyebrow">New launches</span>
-              <h2>Projects by top builders</h2>
-              <p>RERA approved developments with transparent pricing and possession timelines.</p>
-            </div>
-            <Link to="/projects" className="btn btn-outline">All projects <ArrowRight /></Link>
-          </div>
-          {projects === null ? <SkeletonGrid count={3} cols="g-3" /> : (
-            <div className="grid g-3">
-              {projects.map((p) => <ProjectCard key={p.id} project={p} />)}
-            </div>
-          )}
-        </div>
-      </section>
+      {showcaseFailed && (
+        <section className="section">
+          <div className="container"><LoadError title="We could not load the highlighted projects" onRetry={loadShowcase} /></div>
+        </section>
+      )}
+      {!showcaseFailed && showcase === null && (
+        <section className="section section-tint">
+          <div className="container"><SkeletonGrid count={3} cols="g-3" /></div>
+        </section>
+      )}
+      {showcase?.featured_projects.length > 0 && (
+        <ProjectShelf id="home-featured" tinted eyebrow="New launches" title="Featured projects"
+                      text="Developments from builders, highlighted by our team." projects={showcase.featured_projects} />
+      )}
+      {showcase?.trending_projects.length > 0 && (
+        <ProjectShelf id="home-trending" carousel eyebrow="In demand" title="Trending projects"
+                      text="Projects worth a look right now." projects={showcase.trending_projects} />
+      )}
 
       {/* ------------------------------------------------------ agents */}
       <section className="section">

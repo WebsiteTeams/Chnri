@@ -36,25 +36,49 @@ async function loadVisibleProject(req, query, populate) {
   return project;
 }
 
+// What a visitor may see of a project. An explicit list, like
+// services/propertyView.publicProperty: a field added to the model stays
+// private until it is named here. Compliance/land/reviewer internals
+// (surveyNumbers, landownerName, reviewNote, materialChangedAt, …) are
+// deliberately absent.
+const PROJECT_PUBLIC_FIELDS = [
+  'name', 'slug', 'tagline', 'description', 'projectType', 'configuration',
+  'minPrice', 'maxPrice', 'minArea', 'maxArea', 'totalUnits', 'towers',
+  'locality', 'city', 'address', 'reraNo', 'possessionOn', 'amenities',
+  'coverImage', 'status', 'isFeatured', 'isTrending', 'views',
+  'verificationStatus', 'createdAt', 'updatedAt',
+];
+
+// The builder fields the public page draws. Only what the route populated is
+// present, so a list card never gains a phone or email it did not load.
+const BUILDER_PUBLIC_FIELDS = {
+  builder_id: (b) => (b._id || b.id ? String(b._id || b.id) : undefined),
+  builder_name: (b) => b.name,
+  builder_company: (b) => b.companyName,
+  builder_avatar: (b) => b.avatarUrl,
+  builder_verified: (b) => b.isVerified,
+  builder_experience: (b) => b.experienceYears,
+  builder_phone: (b) => b.phone,
+  builder_email: (b) => b.email,
+  builder_about: (b) => b.about,
+};
+
 function shapeProject(doc) {
   if (!doc) return null;
   const obj = doc.toObject ? doc.toObject() : doc;
-  obj.id = String(obj._id || doc._id || '');
-  obj.amenities = Array.isArray(obj.amenities) ? obj.amenities : (obj.amenities ? [obj.amenities] : []);
-  if (obj.builder && typeof obj.builder === 'object' && !obj.builder_id) {
-    const b = obj.builder;
-    obj.builder_id = b._id || b.id;
-    obj.builder_name = b.name;
-    obj.builder_company = b.companyName;
-    obj.builder_avatar = b.avatarUrl;
-    obj.builder_verified = b.isVerified;
-    obj.builder_experience = b.experienceYears;
-    obj.builder_phone = b.phone;
-    obj.builder_email = b.email;
-    obj.builder_about = b.about;
-    delete obj.builder;
+  const out = { id: String(obj._id || obj.id || '') };
+  for (const key of PROJECT_PUBLIC_FIELDS) {
+    if (obj[key] !== undefined) out[key] = obj[key];
   }
-  return toSnakeCase(obj);
+  out.amenities = Array.isArray(out.amenities) ? out.amenities : (out.amenities ? [out.amenities] : []);
+  const b = obj.builder && typeof obj.builder === 'object' ? obj.builder : null;
+  if (b) {
+    for (const [key, pick] of Object.entries(BUILDER_PUBLIC_FIELDS)) {
+      const value = pick(b);
+      if (value !== undefined && value !== null) out[key] = value;
+    }
+  }
+  return toSnakeCase(out);
 }
 
 router.get('/', asyncHandler(async (req, res) => {
@@ -99,7 +123,12 @@ router.get('/mine/list', requireAuth, requireRole('builder', 'admin'), asyncHand
   ]);
   const countMap = Object.fromEntries(leadCounts.map((c) => [String(c._id), c.count]));
 
-  res.json({ data: items.map((p) => ({ ...shapeProject(p), lead_count: countMap[String(p._id)] || 0 })) });
+  // the owner's own list also shows why a project is not public yet
+  res.json({ data: items.map((p) => ({
+    ...shapeProject(p),
+    material_changed_at: p.materialChangedAt || null,
+    lead_count: countMap[String(p._id)] || 0,
+  })) });
 }));
 
 router.get('/:idOrSlug', optionalAuth, asyncHandler(async (req, res) => {

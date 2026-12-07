@@ -19,6 +19,9 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
 
   const isAdmin = user.role === 'admin';
   const isEmployee = user.role === 'employee';
+  // Buyers, admins and employees have no public profile: linking them there
+  // only ever shows "Profile not found".
+  const hasPublicProfile = ['owner', 'agent', 'builder', 'service'].includes(user.role);
   const portals = isAdmin ? ['owner', 'agent', 'builder', 'service'] : (user.scope_portals || user.managed_portals || []);
 
   const menuLinks = isEmployee ? [] : [
@@ -47,11 +50,12 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
     { to: '/dashboard/profile', label: user.role === 'service' ? 'Profile & Business' : 'Account', icon: Settings },
     ...(user.role === 'agent' ? [{ to: '/dashboard/agent/verification', label: 'Verification', icon: Shield }] : []),
     ...(user.role === 'builder' ? [{ to: '/dashboard/builder/verification', label: 'Verification', icon: Shield }] : []),
-    ...(isEmployee ? [] : [{ to: `/profile/${user.id}`, label: 'Public profile', icon: User }]),
+    ...(hasPublicProfile ? [{ to: `/profile/${user.id}`, label: 'Public profile', icon: User }] : []),
   ];
 
   const adminLinks = (isAdmin || isEmployee) ? [
     { to: '/dashboard/admin', label: isAdmin ? 'Admin Overview' : 'Overview', icon: Chart, end: true },
+    ...(isAdmin ? [{ to: '/dashboard/admin/home-page', label: 'Home Page', icon: Home }] : []),
     ...(isAdmin ? [{ to: '/dashboard/admin/employees', label: 'Employees', icon: Users }] : []),
     { to: '/dashboard/admin/users', label: isAdmin ? 'Manage Users' : 'Assigned Users', icon: Users },
     ...(portals.some((p) => p === 'owner' || p === 'agent' || p === 'builder')

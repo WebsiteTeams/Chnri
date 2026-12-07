@@ -128,6 +128,10 @@ const USERS = [
   { name: 'Nirmal Interiors', email: 'service@demo.com', phone: '9840042345', role: 'service', city: 'Chennai', company: 'Nirmal Interiors & Modular', serviceCategory: 'Interior Design', exp: 8, about: 'Turnkey interiors, modular kitchen and wardrobes.', avatar: 15 },
   { name: 'Sundar Legal Associates', email: 'legal@demo.com', phone: '9840042346', role: 'service', city: 'Chennai', company: 'Sundar Legal Associates', serviceCategory: 'Legal & Documentation', exp: 15, about: 'Title verification, EC check, sale deed drafting and registration support.', avatar: 51 },
   { name: 'Portal Admin', email: 'admin@demo.com', phone: '9840099999', role: 'admin', city: 'Chennai', about: 'Platform administrator.', avatar: 8, verified: 1 },
+  // last, so the numbers other seed data uses to point at users do not move
+  { name: 'Demo Buyer', email: 'buyer@demo.com', phone: '9840052345', role: 'buyer', city: 'Chennai', locality: 'Velachery', avatar: 20 },
+  // staff demo login: reviews every owner, agent, builder and service provider
+  { name: 'Demo Staff', email: 'staff@demo.com', phone: '9840062345', role: 'employee', city: 'Chennai', avatar: 25, portals: ['owner', 'agent', 'builder', 'service'] },
 ];
 
 // `fl` / `furn` / `poss` pin a floor, furnishing or possession the title or
@@ -259,6 +263,7 @@ async function seed() {
       avatarUrl: AVATAR(u.avatar),
       isVerified: u.verified || 0,
       status: 'active',
+      ...(u.portals ? { managedPortals: u.portals } : {}),
     });
     userIds.push(user._id);
   }
@@ -312,6 +317,7 @@ async function seed() {
       tourProvider: i % 2 === 0 ? TOURS[(i / 2) % TOURS.length].provider : null,
       floorPlanUrl: floorPlan,
       isFeatured: p.feat || 0,
+      isElite: p.p === 'sale' && p.price >= 15000000,
       isVerified: i % 2 === 0 ? true : false,
       status: 'active',
       views: 40 + i * 37,
@@ -372,6 +378,7 @@ async function seed() {
       coverImage: IMG(gallery[0]),
       status: p.st,
       isFeatured: p.feat || 0,
+      isTrending: p.st === 'ongoing',
       views: 120 + i * 64,
     });
 
@@ -437,11 +444,13 @@ async function seed() {
 
   console.log(`  leads: ${leadCount}`);
   console.log('\n✔ seed complete. Demo logins (password: Test@123)');
+  console.log('   buyer@demo.com    → Buyer (shortlist, enquiries)');
   console.log('   owner@demo.com    → Owner dashboard');
   console.log('   agent@demo.com    → Agent dashboard');
   console.log('   builder@demo.com  → Builder dashboard');
   console.log('   service@demo.com  → Services dashboard');
   console.log('   admin@demo.com    → Admin dashboard');
+  console.log('   staff@demo.com    → Staff portal (sign in at /staff/login)');
 }
 
 seed()

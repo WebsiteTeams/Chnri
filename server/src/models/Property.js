@@ -49,6 +49,9 @@ const propertySchema = new mongoose.Schema(
     aiSummaryAt: { type: Date },
     aiSummarySource: { type: String, enum: ['ai', 'template'] },
     isFeatured: { type: Boolean, default: false },
+    // chosen by an administrator for "Elite properties" on the home page
+    isElite: { type: Boolean, default: false },
+    eliteAt: { type: Date },
     isVerified: { type: Boolean, default: false },
     // 'pending' = under verification, 'rejected' = turned down by the reviewer,
     // 'approved' = verified but not yet published by the lister; none is public.

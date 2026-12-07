@@ -729,7 +729,7 @@ router.put('/projects/:id/status', asyncHandler(async (req, res) => {
 
 router.put('/projects/:id/feature', asyncHandler(async (req, res) => {
   const { is_featured } = z.object({ is_featured: z.boolean() }).parse(req.body);
-  await moderateListing(req, Project, 'builder', req.params.id, { isFeatured: is_featured });
+  await moderateListing(req, Project, 'builder', req.params.id, { isFeatured: is_featured, featuredAt: is_featured ? new Date() : null });
   res.json({ message: is_featured ? 'Project featured' : 'Removed from featured' });
 }));
 
@@ -1312,6 +1312,10 @@ router.get('/project-documents/:id/file', asyncHandler(async (req, res) => {
 /* =============================================== service provider verification */
 
 router.use(require('./admin-service-providers.routes'));
+
+/* ================================================================ home page */
+
+router.use(require('./admin-home.routes'));
 
 /* ==================================================================== audit */
 

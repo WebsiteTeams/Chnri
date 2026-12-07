@@ -134,9 +134,14 @@ ul, ol { list-style: none; padding: 0; }
 
 /* ------------------------------------------------------------- layout */
 .container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: 20px; }
-.section { padding: 68px 0; }
-.section-sm { padding: 44px 0; }
+/* padding-block, not the shorthand: .section can sit on the same element as
+   .container, and `padding: … 0` would wipe out the container's side gutters. */
+.section { padding-block: 68px; }
+.section-sm { padding-block: 44px; }
 .section-tint { background: var(--surface); }
+.section-elite { background: linear-gradient(160deg, var(--navy-900), var(--navy-700)); }
+.section-elite .sec-head h2, .section-elite .sec-head .eyebrow { color: #fff; }
+.section-elite .sec-head p { color: rgba(255, 255, 255, .72); }
 
 .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 32px; flex-wrap: wrap; }
 .sec-head p { color: var(--muted); margin-top: 8px; max-width: 620px; }
@@ -1503,7 +1508,7 @@ table.tbl tbody tr:hover { background: #fbfcfe; }
 }
 
 @media (max-width: 680px) {
-  .section { padding: 46px 0; }
+  .section { padding-block: 46px; }
   .g-2, .g-3, .g-4 { grid-template-columns: 1fr; }
   .footer-grid { grid-template-columns: 1fr 1fr; }
   .searchbox-row { flex-wrap: wrap; }
@@ -2021,3 +2026,44 @@ button.amenity.on { outline: 2px solid var(--brand-500); }
 /* keeps screen-reader-only header text inside the scrolling table */
 .table-wrap { position: relative; }
 .tbl.tbl-tight th, .tbl.tbl-tight td { padding-left: 10px; padding-right: 10px; }
+
+/* admin: home page picks */
+.home-picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.home-pick { display: flex; align-items: center; gap: 14px; padding: 10px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; flex-wrap: wrap; }
+.home-pick img, .home-pick-ph { width: 72px; height: 52px; object-fit: cover; border-radius: 8px; background: var(--surface); flex: none; }
+.home-pick-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+
+/* card carousel */
+.carousel { min-width: 0; }
+.carousel-track {
+  display: grid; grid-auto-flow: column; gap: var(--gap);
+  grid-auto-columns: calc((100% - (var(--per-view) - 1) * var(--gap)) / var(--per-view));
+  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+  /* room for the cards' hover lift and shadow, which a scrolling box would cut off */
+  padding: 10px 6px 18px; margin: -10px -6px -18px; scroll-padding-inline: 6px;
+}
+.carousel-track::-webkit-scrollbar { display: none; }
+.carousel-slide { display: grid; min-width: 0; scroll-snap-align: start; }
+.carousel-controls { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 32px; }
+.carousel-arrow {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%;
+  border: 1px solid var(--line); background: #fff; color: var(--navy-800); box-shadow: var(--sh-lg); cursor: pointer;
+}
+.carousel-arrow svg { width: 20px; height: 20px; }
+.carousel-arrow:disabled { opacity: .4; cursor: default; box-shadow: none; }
+.carousel-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.carousel-dots button { width: 24px; height: 24px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.carousel-dots button::after { content: ''; width: 8px; height: 8px; border-radius: 99px; background: var(--navy-800); opacity: .25; transition: width .2s, opacity .2s; }
+.carousel-dots button.on::after { width: 22px; opacity: 1; }
+.section-elite .carousel-dots button::after { background: #fff; }
+@media (max-width: 1100px) { .carousel-track { grid-auto-columns: calc((100% - 2 * var(--gap)) / 3); } }
+@media (max-width: 860px) { .carousel-track { grid-auto-columns: calc((100% - var(--gap)) / 2); } }
+@media (max-width: 580px) {
+  .carousel-track { grid-auto-columns: 100%; }
+  .carousel-controls { gap: 8px; }
+  .carousel-dots { gap: 0; }
+  .carousel-dots button { width: 18px; }
+  .carousel-dots button.on::after { width: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .carousel-dots button::after { transition: none; } }
+.demo-role { display: inline-block; min-width: 108px; font-size: .78rem; color: var(--ink); text-transform: none; letter-spacing: 0; }

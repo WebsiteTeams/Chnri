@@ -9,6 +9,11 @@ import { Mail, Lock, Eye, EyeOff, Shield, Users, Home, Inbox, ArrowRight } from 
 import './staff.css';
 
 const STAFF_ROLES = ['employee', 'admin'];
+// demo staff accounts of the local seed; shown only by the local dev server
+const DEMO_STAFF = [
+  { label: 'Employee', email: 'staff@demo.com', note: 'owners, agents, builders and service providers assigned' },
+  { label: 'Admin', email: 'admin@demo.com', note: 'opens the admin dashboard' },
+];
 // Where each kind of staff account works from.
 const homeFor = (user) => (user.role === 'admin' ? '/dashboard/admin' : user.must_change_password ? '/staff/profile?first=1' : '/staff');
 
@@ -111,6 +116,25 @@ export default function StaffLogin() {
           <button className="btn btn-dark btn-block btn-lg" disabled={busy || cooldown > 0}>
             {busy ? <><span className="spinner" /> Signing in…</> : cooldown > 0 ? <>Try again in {waitText(cooldown)}</> : <>Sign in <ArrowRight /></>}
           </button>
+
+          {import.meta.env.DEV && (
+            <div className="demo-box">
+              <b>Demo staff accounts</b>
+              <p className="tiny muted">Password for both: <code>Test@123</code>. Click one to fill the form.</p>
+              {DEMO_STAFF.map((a) => {
+                const on = form.email === a.email;
+                return (
+                  <div className="demo-row" key={a.email}>
+                    <span><b className="demo-role">{a.label}</b> <code>{a.email}</code></span>
+                    <button type="button" className={`btn btn-xs ${on ? 'btn-primary' : 'btn-dark'}`} aria-label={`Use the demo ${a.label} account`}
+                            onClick={() => { setForm({ email: a.email, password: 'Test@123' }); setError(''); }}>
+                      {on ? 'Selected' : 'Use'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           <p className="tiny muted">
             New here? Your administrator gives you a temporary password, which you replace at your first sign-in. Expired or forgotten? Ask your administrator to reset it.
