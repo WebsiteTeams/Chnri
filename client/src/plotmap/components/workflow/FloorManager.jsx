@@ -9,7 +9,10 @@ export const defaultFloorName = (n) => (n === 0 ? 'Ground Floor' : n < 0 ? `Base
 
 /** Add one floor, or a run of them (e.g. Ground to 14) in one go. */
 export function AddFloorsForm({ floors, totalFloors, onAdd, onCancel }) {
-  const used = floors.map((f) => f.floorNumber);
+  const [tower, setTower] = useState('');
+  const towerNames = [...new Set(floors.map((f) => f.tower).filter(Boolean))];
+  // Floor numbers repeat across towers, so only this tower's floors count as taken.
+  const used = floors.filter((f) => (f.tower || '') === tower.trim()).map((f) => f.floorNumber);
   const next = used.length ? Math.max(...used) + 1 : 0;
   const [from, setFrom] = useState(String(next));
   const [to, setTo] = useState(!used.length && totalFloors ? String(totalFloors) : '');
@@ -29,7 +32,7 @@ export function AddFloorsForm({ floors, totalFloors, onAdd, onCancel }) {
     const list = [];
     for (let n = first; n <= last; n++) {
       if (used.includes(n)) return setError(`Floor number ${n} already exists`);
-      list.push({ floorNumber: n, floorName: single && name.trim() ? name.trim() : defaultFloorName(n) });
+      list.push({ floorNumber: n, floorName: single && name.trim() ? name.trim() : defaultFloorName(n), tower: tower.trim() });
     }
     setSaving(true);
     try {
@@ -49,6 +52,14 @@ export function AddFloorsForm({ floors, totalFloors, onAdd, onCancel }) {
       <p className="text-sm text-slate-600">
         Floors are only names here — all of them are mapped on the building&apos;s one image.
       </p>
+      <TextInput label="Tower / block (optional)" name="tower" value={tower} maxLength={60} list="floor-towers"
+                 onChange={(e) => {
+                   const v = e.target.value;
+                   const taken = floors.filter((f) => (f.tower || '') === v.trim()).map((f) => f.floorNumber);
+                   setTower(v); setError(''); setFrom(String(taken.length ? Math.max(...taken) + 1 : 0));
+                 }} placeholder="e.g. Tower A"
+                 hint="Leave empty for a single building. Floor numbers can repeat in different towers." />
+      <datalist id="floor-towers">{towerNames.map((t) => <option key={t} value={t} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
         <TextInput label="Floor number" name="from" type="number" step="1" required value={from}
                    onChange={(e) => { setFrom(e.target.value); setError(''); }} hint="0 = ground floor" />
@@ -110,7 +121,7 @@ function FloorRow({ floor, active, onOpen, onRename, onDelete }) {
       ) : (
         <>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-slate-900">{floor.floorName}</p>
+            <p className="truncate text-sm font-semibold text-slate-900">{floor.tower ? `${floor.tower} · ` : ''}{floor.floorName}</p>
             <p className="flex flex-wrap items-center gap-x-2.5 text-xs text-slate-500">
               <span>{total ? `${total} flat${total === 1 ? '' : 's'} mapped` : 'Not mapped yet'}</span>
               {STATUS_KEYS.filter((k) => floor.stats?.[k]).map((k) => (

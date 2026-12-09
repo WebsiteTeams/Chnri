@@ -18,6 +18,7 @@ function PolygonLayer({
   showLabels = true,
   dimmedId, // shape being edited is drawn by the editor overlay; dim the base version
   onlyStatus, // legend filter: shapes of other statuses step back
+  mutedIds, // Set of ids that fail the buyer's filters: they step back too
   interactive = true,
   hideIdle = false, // true: shapes stay invisible until hovered or selected (clean photo)
   labelsOnly = false, // true: only the numbers show; fill and outline appear on hover or selection
@@ -48,6 +49,7 @@ function PolygonLayer({
           const opacity = isSelected ? status.selectedOpacity : isHovered ? status.hoverOpacity : status.fillOpacity;
           // Invisible shapes still receive the mouse because their fill is painted (at 0 opacity).
           const hidden = (hideIdle || labelsOnly) && !isSelected && !isHovered;
+          const muted = Boolean(mutedIds?.has(property._id)) && !isSelected;
 
           return (
             <polygon
@@ -56,11 +58,13 @@ function PolygonLayer({
               className="map-polygon"
               points={toSvgPoints(property.polygon, width, height)}
               fill={color}
+              data-muted={muted || undefined}
               fillOpacity={
-                onlyStatus && property.status !== onlyStatus && !isSelected ? 0.04 : hidden && !onlyStatus ? 0 : property._id === dimmedId ? 0.15 : opacity
+                muted ? 0.04
+                  : onlyStatus && property.status !== onlyStatus && !isSelected ? 0.04 : hidden && !onlyStatus ? 0 : property._id === dimmedId ? 0.15 : opacity
               }
               stroke={isSelected ? '#071b33' : color}
-              strokeOpacity={onlyStatus ? (property.status === onlyStatus || isSelected ? 1 : 0.25) : hidden ? 0 : 1}
+              strokeOpacity={muted ? 0.25 : onlyStatus ? (property.status === onlyStatus || isSelected ? 1 : 0.25) : hidden ? 0 : 1}
               strokeWidth={isSelected ? 3 : isHovered ? 2.5 : 1.75}
               strokeDasharray={property.isNew ? '6 4' : undefined}
               strokeLinejoin="round"

@@ -482,3 +482,90 @@ describe('staff management', () => {
     assert.equal((await publish(id, {}, token)).status, 403);
   });
 });
+
+describe('image map points', () => {
+  const spot = (extra = {}) => ({ x: 20, y: 30, label: 'Kitchen', description: 'Modular', category: 'kitchen', images: ['https://example.com/k.jpg'], ...extra });
+  const withSpots = (hotspots) => [{ sectionType: 'hero', sectionData: { title: 'H' } }, { sectionType: 'imageMap', sectionData: { image: 'https://example.com/fp.jpg', hotspots } }];
+  const trySave = async (hotspots) => {
+    const { id } = await site();
+    return { id, res: await save(id, { revision: 0, sections: withSpots(hotspots) }) };
+  };
+
+  test('valid points, with a category and photos, are stored as sent', async () => {
+    const { id, res } = await trySave([spot(), spot({ x: 0, y: 100, category: '', images: [] })]);
+    assert.equal(res.status, 200, res.text);
+    const map = (await stored(id)).find((s) => s.sectionType === 'imageMap');
+    assert.equal(map.sectionData.hotspots.length, 2);
+    assert.equal(map.sectionData.hotspots[0].category, 'kitchen');
+    assert.deepEqual(map.sectionData.hotspots[0].images, ['https://example.com/k.jpg']);
+  });
+
+  test('points saved before categories and photos existed are still accepted', async () => {
+    assert.equal((await trySave([{ x: 10, y: 10, label: 'Old', description: '' }])).res.status, 200);
+  });
+
+  test('bad coordinates, categories, counts, lengths and photos are refused', async () => {
+    for (const bad of [
+      [spot({ x: 101 })], [spot({ y: -1 })], [spot({ x: 'a' })], [spot({ category: 'garage-of-doom' })],
+      [spot({ label: 'x'.repeat(81) })], [spot({ description: 'x'.repeat(601) })],
+      [spot({ images: Array(5).fill('https://example.com/a.jpg') })],
+      [spot({ images: ['javascript:alert(1)'] })],
+      Array.from({ length: 13 }, () => spot()), 'not-a-list',
+    ]) {
+      const { id, res } = await trySave(bad);
+      assert.equal(res.status, 422, JSON.stringify(bad).slice(0, 80));
+      assert.deepEqual(titles(await get(id)), ['Original', 'gallery', 'footer'], 'nothing was changed');
+    }
+  });
+
+  test('other sections are not held to the point rules', async () => {
+    const { id } = await site();
+    const res = await save(id, { revision: 0, sections: [{ sectionType: 'text', sectionData: { hotspots: 'whatever' } }] });
+    assert.equal(res.status, 200, res.text);
+  });
+});
+
+describe('brochure downloads', () => {
+  const file = (extra = {}) => ({ label: 'Project brochure', url: 'https://example.com/brochure.pdf', kind: 'brochure', ...extra });
+  const sections = (files, extra = {}) => [{ sectionType: 'hero', sectionData: { title: 'H' } }, { sectionType: 'brochureCta', sectionData: { files, ...extra } }];
+  const trySave = async (files, extra) => {
+    const { id } = await site();
+    return { id, res: await save(id, { revision: 0, sections: sections(files, extra) }) };
+  };
+
+  test('a collection of files, a kind and the floor-plan switch are stored as sent', async () => {
+    const { id, res } = await trySave([file(), file({ label: 'Price list', url: 'http://example.com/p.pdf', kind: 'price-sheet' })], { includeFloorPlan: false });
+    assert.equal(res.status, 200, res.text);
+    const s = (await stored(id)).find((x) => x.sectionType === 'brochureCta');
+    assert.equal(s.sectionData.files.length, 2);
+    assert.equal(s.sectionData.files[1].kind, 'price-sheet');
+    assert.equal(s.sectionData.includeFloorPlan, false);
+  });
+
+  test('a section saved before the collection existed is still accepted', async () => {
+    const { id } = await site();
+    assert.equal((await save(id, { revision: 0, sections: [{ sectionType: 'brochureCta', sectionData: { heading: 'Old', buttonText: 'Get it' } }] })).status, 200);
+  });
+
+  test('missing names or addresses, unsafe or non-web links, odd kinds and too many files are refused', async () => {
+    for (const bad of [
+      [file({ label: '' })], [file({ url: '' })], [file({ url: 'javascript:alert(1)' })], [file({ url: 'data:text/html,hi' })],
+      [file({ url: 'ftp://example.com/a.pdf' })], [file({ url: '/relative/path.pdf' })], [file({ kind: 'virus' })],
+      [file({ label: 'x'.repeat(81) })], [file({ url: `https://example.com/${'a'.repeat(600)}` })],
+      Array.from({ length: 9 }, (_, i) => file({ url: `https://example.com/${i}.pdf` })), 'not-a-list',
+    ]) {
+      const { id, res } = await trySave(bad);
+      assert.equal(res.status, 422, JSON.stringify(bad).slice(0, 70));
+      assert.deepEqual(titles(await get(id)), ['Original', 'gallery', 'footer'], 'nothing was changed');
+    }
+  });
+});
+
+describe('call and WhatsApp sections after they became floating icons', () => {
+  test('microsites that still hold those sections keep saving and loading', async () => {
+    const { id } = await site();
+    const res = await save(id, { revision: 0, sections: [{ sectionType: 'hero', sectionData: { title: 'H' } }, { sectionType: 'callCta', sectionData: { heading: 'Old' } }, { sectionType: 'whatsappCta' }] });
+    assert.equal(res.status, 200, res.text);
+    assert.deepEqual((await get(id)).json.data.sections.map((s) => s.sectionType), ['hero', 'callCta', 'whatsappCta']);
+  });
+});

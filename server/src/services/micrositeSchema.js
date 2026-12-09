@@ -36,6 +36,30 @@ function unsafeUrlPath(value, key = '', path = '', depth = 0) {
 
 const bag = z.record(z.any()).optional().default({});
 
+// Download Brochure section: a collection of files the visitor can download.
+// Keep in step with client/src/microsite/property/media.js.
+const BROCHURE_FILE_LIMIT = 8;
+const BROCHURE_KINDS = ['brochure', 'price-sheet', 'floor-plan', 'layout', 'specification', 'other'];
+const brochureFileInput = z.object({
+  label: z.string().trim().min(1, 'Give the file a name').max(80),
+  url: z.string().trim().min(1, 'Add the file address').max(600),
+  kind: z.enum(BROCHURE_KINDS).optional(),
+}).passthrough();
+
+// Image Mapping points (imageMap.sectionData.hotspots). x/y are percentages of
+// the image. Keep in step with client/src/microsite/property/media.js.
+const HOTSPOT_LIMIT = 12;
+const HOTSPOT_IMAGE_LIMIT = 4;
+const HOTSPOT_CATEGORIES = ['', 'living', 'bedroom', 'kitchen', 'balcony', 'bathroom', 'dining', 'study', 'amenity', 'other'];
+const hotspotInput = z.object({
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  label: z.string().max(80).optional(),
+  description: z.string().max(600).optional(),
+  category: z.enum(HOTSPOT_CATEGORIES).optional(),
+  images: z.array(z.string().max(600)).max(HOTSPOT_IMAGE_LIMIT).optional(),
+}).passthrough();
+
 const sectionInput = z.object({
   sectionType: z.enum(SECTION_TYPES, { errorMap: () => ({ message: 'Unknown section type' }) }),
   // No .default() on purpose — omitted means "where it is in the list".
@@ -51,6 +75,36 @@ const sectionInput = z.object({
   }
   const bad = unsafeUrlPath(content);
   if (bad) ctx.addIssue({ code: 'custom', path: bad.split('.'), message: UNSAFE_URL_MESSAGE });
+
+  if (s.sectionType === 'brochureCta' && s.sectionData.files !== undefined) {
+    const files = s.sectionData.files;
+    if (!Array.isArray(files) || files.length > BROCHURE_FILE_LIMIT) {
+      ctx.addIssue({ code: 'custom', message: `A brochure section can list at most ${BROCHURE_FILE_LIMIT} files` });
+      return;
+    }
+    files.forEach((f, i) => {
+      const parsed = brochureFileInput.safeParse(f);
+      if (!parsed.success) {
+        ctx.addIssue({ code: 'custom', path: ['sectionData', 'files', i], message: `File ${i + 1}: ${parsed.error.issues[0].message}` });
+      } else if (!/^https?:\/\//i.test(parsed.data.url)) {
+        ctx.addIssue({ code: 'custom', path: ['sectionData', 'files', i, 'url'], message: `File ${i + 1}: the address must start with http:// or https://` });
+      }
+    });
+  }
+
+  if (s.sectionType === 'imageMap' && s.sectionData.hotspots !== undefined) {
+    const spots = s.sectionData.hotspots;
+    if (!Array.isArray(spots) || spots.length > HOTSPOT_LIMIT) {
+      ctx.addIssue({ code: 'custom', message: `An image map can have at most ${HOTSPOT_LIMIT} points` });
+      return;
+    }
+    spots.forEach((h, i) => {
+      const parsed = hotspotInput.safeParse(h);
+      if (!parsed.success) {
+        ctx.addIssue({ code: 'custom', path: ['sectionData', 'hotspots', i], message: `Point ${i + 1}: ${parsed.error.issues[0].message}` });
+      }
+    });
+  }
 });
 
 const sectionsInput = z.array(sectionInput)

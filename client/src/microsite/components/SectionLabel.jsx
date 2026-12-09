@@ -7,11 +7,11 @@ export default function SectionLabel({ children, dark = false }) {
       whileInView={{ opacity: 1, x: 0 }}
       viewport={{ once: true, amount: 0.8 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
-      className={`flex items-center gap-3 text-xs tracking-[0.35em] uppercase font-medium ${
-        dark ? 'text-white/70' : 'text-stone'
+      className={`flex items-center gap-3 text-xs tracking-[0.38em] uppercase font-semibold ${
+        dark ? 'text-gold' : 'text-stone'
       }`}
     >
-      <span className="h-px w-8 bg-gold" />
+      <span className="ms-gold-fill h-[1.5px] w-10 rounded-full" />
       {children}
     </motion.div>
   );

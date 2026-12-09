@@ -18,7 +18,7 @@ const initialState = {
   saved: {},
   selectedId: null,
   selectedVertex: null,
-  mode: 'select', // 'select' | 'draw' | 'edit' | 'delete' | 'pan'
+  mode: 'select', // 'select' | 'draw' | 'rect' | 'circle' | 'edit' | 'delete' | 'pan'
   draft: [],
   redrawId: null,
   past: [],
@@ -77,6 +77,10 @@ function reducer(state, action) {
 
     case 'ADD_POINT':
       return { ...pushHistory(state), draft: [...state.draft, roundPoint(clampPoint(action.point))] };
+
+    // A whole outline at once (rectangle / circle tools), ready to be completed.
+    case 'SET_DRAFT':
+      return { ...pushHistory(state), draft: action.points };
 
     case 'UNDO_POINT':
       return state.draft.length ? { ...pushHistory(state), draft: state.draft.slice(0, -1) } : state;
@@ -216,6 +220,7 @@ export default function useMappingEditor() {
       setMode: (mode) => dispatch({ type: 'SET_MODE', mode }),
       select: (id) => dispatch({ type: 'SELECT', id }),
       addPoint: (point) => dispatch({ type: 'ADD_POINT', point }),
+      setDraft: (points) => dispatch({ type: 'SET_DRAFT', points }),
       undoPoint: () => dispatch({ type: 'UNDO_POINT' }),
       cancelDraft: () => dispatch({ type: 'CANCEL_DRAFT' }),
       completeDraft: (defaults) => dispatch({ type: 'COMPLETE_DRAFT', defaults }),

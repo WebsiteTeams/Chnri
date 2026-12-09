@@ -16,16 +16,17 @@ const POSITIONS = [
 
 export default function LocationSection({ location }) {
   return (
-    <section id="location" className="bg-charcoal py-28 text-white md:py-36">
+    <section id="location" className="ms-dark-band py-28 text-white md:py-40">
       <div className="mx-auto max-w-[1440px] px-6 md:px-12">
         <SectionLabel dark>Location</SectionLabel>
-        <h2 className="ms-serif mt-6 max-w-2xl whitespace-pre-line text-4xl leading-[1.15] sm:text-5xl md:text-6xl">
+        <h2 className="ms-serif mt-7 max-w-2xl whitespace-pre-line text-4xl leading-[1.08] tracking-[-0.02em] sm:text-5xl md:text-[3.6rem]">
           {location.heading}
         </h2>
+        <div className="ms-gold-fill mt-8 h-[3px] w-16 rounded-full" />
 
-        <div className="mt-16 grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-14">
+        <div className="mt-20 grid gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
           {/* map placeholder */}
-          <div className="relative aspect-[4/3] overflow-hidden rounded-sm bg-[#141414] md:aspect-[16/10]">
+          <div className="ms-shadow-lux relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#141414] ring-1 ring-white/10 md:aspect-[16/10]">
             <svg className="absolute inset-0 h-full w-full opacity-[0.15]" aria-hidden="true">
               <defs>
                 <pattern id="mapgrid" width="40" height="40" patternUnits="userSpaceOnUse">
@@ -40,9 +41,9 @@ export default function LocationSection({ location }) {
               <motion.span
                 animate={{ scale: [1, 2.2], opacity: [0.5, 0] }}
                 transition={{ repeat: Infinity, duration: 2.2, ease: 'easeOut' }}
-                className="absolute inset-0 m-auto h-10 w-10 rounded-full bg-gold"
+                className="ms-gold-fill absolute inset-0 m-auto h-10 w-10 rounded-full"
               />
-              <span className="relative flex h-10 w-10 items-center justify-center rounded-full bg-gold text-ink">
+              <span className="ms-gold-fill relative flex h-10 w-10 items-center justify-center rounded-full text-ink shadow-[0_0_30px_rgba(184,155,94,0.6)]">
                 <MapPin size={18} strokeWidth={2} />
               </span>
             </div>
@@ -56,7 +57,7 @@ export default function LocationSection({ location }) {
                 viewport={{ once: true, amount: 0.4 }}
                 transition={{ duration: 0.5, delay: 0.1 * i }}
                 style={POSITIONS[i % POSITIONS.length]}
-                className="absolute hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs backdrop-blur-md md:flex"
+                className="absolute hidden -translate-x-1/2 -translate-y-1/2 items-center gap-2 ms-glass-dark rounded-full px-4 py-2 text-xs md:flex"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                 <span className="whitespace-nowrap text-white/90">{p.name}</span>
@@ -71,11 +72,11 @@ export default function LocationSection({ location }) {
               <Navigation size={16} />
               <span className="text-xs uppercase tracking-[0.3em]">Location Advantage</span>
             </div>
-            <ul className="mt-6 divide-y divide-white/10">
+            <ul className="ms-glass-dark mt-6 divide-y divide-white/10 rounded-2xl px-6">
               {location.places.map((p) => (
                 <li key={p.name} className="flex items-center justify-between py-4">
                   <span className="text-white/80">{p.name}</span>
-                  <span className="ms-serif text-lg text-white">{p.time}</span>
+                  <span className="ms-gold-text ms-serif text-xl">{p.time}</span>
                 </li>
               ))}
             </ul>

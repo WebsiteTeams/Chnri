@@ -1,8 +1,10 @@
-import { HelpCircle, Hand, List, MousePointer2, PenTool, Spline, Trash2 } from 'lucide-react';
+import { Circle, HelpCircle, Hand, List, MousePointer2, PenTool, Spline, Square, Trash2 } from 'lucide-react';
 
 export const TOOLS = [
   { mode: 'select', label: 'Select', icon: MousePointer2, shortcut: 'V', tip: 'Click a shape to see or edit its details' },
   { mode: 'draw', label: 'Draw polygon', icon: PenTool, shortcut: 'D', tip: 'Click each corner; Enter finishes, Esc cancels' },
+  { mode: 'rect', label: 'Draw rectangle', icon: Square, shortcut: 'R', tip: 'Drag from one corner to the opposite corner' },
+  { mode: 'circle', label: 'Draw circle', icon: Circle, shortcut: 'C', tip: 'Drag from the centre out to the edge' },
   { mode: 'edit', label: 'Edit polygon', icon: Spline, shortcut: 'E', tip: 'Drag corners; + adds one; double-click removes one' },
   { mode: 'delete', label: 'Delete polygon', icon: Trash2, shortcut: 'X', tip: 'Click a shape to delete it (you are asked first)' },
   { mode: 'pan', label: 'Pan', icon: Hand, shortcut: 'H', tip: 'Drag to move the image without selecting' },

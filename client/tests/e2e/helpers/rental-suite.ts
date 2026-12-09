@@ -59,7 +59,7 @@ export function rentalSuite(role: RoleKey, prefix: string) {
       await page.goto('/rentals');
       await expectHealthy(page);
       await expect(page.locator('aside.app-sidebar')).toBeVisible();
-      await expect(page.getByText('QA Rental Organization').first()).toBeVisible();
+      await expect(page.getByText('QA Rental Organization').filter({ visible: true }).first()).toBeVisible();
     });
 
   scenario({ ...base, id: `${prefix}-DASH-02`, feature: 'Rental dashboard', area: 'dashboard', title: 'Sidebar shows exactly this role\'s links', expected: `The rental sidebar has ${links.length} links, only the ones this role's permissions allow`, severity: 'High', url: '/rentals' },
@@ -99,10 +99,10 @@ export function rentalSuite(role: RoleKey, prefix: string) {
       const f = fixtures();
       await page.goto('/rentals/properties');
       await expectHealthy(page);
-      await expect(page.getByText('QA Sunrise PG').first()).toBeVisible();
+      await expect(page.getByText('QA Sunrise PG').filter({ visible: true }).first()).toBeVisible();
       await page.goto(`/rentals/properties/${f.propertyId}`);
       await expectHealthy(page);
-      await expect(page.getByText('QA Sunrise PG').first()).toBeVisible();
+      await expect(page.getByText('QA Sunrise PG').filter({ visible: true }).first()).toBeVisible();
     });
 
   scenario({ ...base, id: `${prefix}-PERM-UI`, feature: 'Rental access: pages', area: 'security', title: 'Pages beyond this role\'s permissions turn the person away', expected: 'Team, settings, enquiries, tenants and bookings open only with the matching permission; otherwise the page is not shown', severity: 'High', url: '/rentals/*' },

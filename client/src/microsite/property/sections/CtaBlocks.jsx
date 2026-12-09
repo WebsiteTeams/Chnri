@@ -3,6 +3,7 @@ import { Phone, Whatsapp, Calendar, Document } from '../../../components/Icons.j
 import Section from '../Section.jsx';
 import ThemedButton from '../ThemedButton.jsx';
 import { Stagger, StaggerItem } from '../motion.jsx';
+import { brochureFiles, brochureKindLabel } from '../media.js';
 
 /** A call to action is one bold panel, not another content section: on a light
  *  page it is a brand-colour slab, on a brand-colour section a glass card. */
@@ -70,12 +71,25 @@ export function SiteVisitCta({ anchorId = 'ms-visit-cta', data = {}, settings = 
   );
 }
 
+/** One or more downloads: the files the lister listed, plus the listing's floor
+ *  plan. With nothing to offer the section is not shown. */
 export function BrochureCta({ anchorId = 'ms-brochure-cta', property: p, data = {}, settings = {} }) {
-  if (!p.floor_plan_url) return null;
+  const files = brochureFiles(p, data);
+  if (!files.length) return null;
+  const many = files.length > 1;
   return (
     <CtaShell id={anchorId} data={data} settings={settings} icon={Document}
-              defaultHeading="Want the details on paper?" defaultBody="Download the floor plan to review offline.">
-      <ThemedButton href={p.floor_plan_url} icon={Document}>{data.buttonText || 'Download Floor Plan'}</ThemedButton>
+              defaultHeading={many ? 'Brochures & downloads' : 'Want the details on paper?'}
+              defaultBody={many ? 'Take the paperwork with you — everything is free to download.' : `Download the ${brochureKindLabel(files[0].kind).toLowerCase()} to review offline.`}>
+      <ul data-brochure-files className="m-0 flex list-none flex-wrap items-center justify-center gap-3 p-0">
+        {files.map((f, i) => (
+          <li key={f.url} className="m-0 p-0">
+            <ThemedButton href={f.url} icon={Document} variant={i === 0 ? 'primary' : 'secondary'} title={`${brochureKindLabel(f.kind)}: ${f.label}`}>
+              {files.length === 1 ? (data.buttonText || `Download ${f.label}`) : f.label}
+            </ThemedButton>
+          </li>
+        ))}
+      </ul>
     </CtaShell>
   );
 }

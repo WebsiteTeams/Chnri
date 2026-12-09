@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Expand, Maximize, Minus, Plus, Shrink } from 'lucide-react';
+import { Building2, Expand, Maximize, Minus, Plus, Shrink, SlidersHorizontal } from 'lucide-react';
 import useViewport from '../../hooks/useViewport';
 import PolygonCanvas from '../mapping/PolygonCanvas';
 import PolygonLayer from '../mapping/PolygonLayer';
@@ -7,6 +7,8 @@ import FloorSelector from './FloorSelector';
 import PropertyPopup from './PropertyPopup';
 import PropertyDetails from './PropertyDetails';
 import StatusStats from '../common/StatusStats';
+import MapFilters from './MapFilters';
+import { EMPTY_FILTERS, activeFilterCount, filterOptions, matchesFilters } from '../../utils/mapFilters';
 import { getBounds } from '../../utils/geometry';
 import { filterUnits } from '../../utils/mapChecks';
 import { propertyTitle } from '../../utils/format';
@@ -47,6 +49,14 @@ export default function MapViewer({
   const [root, setRoot] = useState(null);
   const [narrow, setNarrow] = useState(false);
   const [full, setFull] = useState(false);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  // Project -> Tower -> Floor -> Flat: towers only exist when floors carry a tower name.
+  const towers = useMemo(() => {
+    const names = [...new Set(mapFloors.map((f) => f.tower || ''))];
+    return names.some(Boolean) ? names.sort((x, y) => (x === '') - (y === '') || x.localeCompare(y, 'en', { numeric: true })) : [];
+  }, [mapFloors]);
+  const [towerName, setTowerName] = useState(() => mapFloors.find((f) => f._id === (initialFloorId || mapFloors[0]?._id))?.tower || '');
 
   // Measured on the map itself: inside a microsite column or an iframe the
   // window's width says nothing about the room here.
@@ -94,6 +104,7 @@ export default function MapViewer({
   const viewport = useViewport({ minZoom: 1, maxZoom: 10, wheelZoom: 'modifier', onWheelBlocked: flashHint });
 
   const activeFloor = mapFloors.find((f) => f._id === floorId);
+  const towerFloors = useMemo(() => (towers.length ? mapFloors.filter((f) => (f.tower || '') === towerName) : mapFloors), [towers, mapFloors, towerName]);
   const imageUrl = isApartment ? activeFloor?.imageUrl || sharedImage : sharedImage;
 
   const visible = useMemo(
@@ -144,11 +155,25 @@ export default function MapViewer({
   // Counted from the flats/plots on screen, so the summary and legend always match the map.
   const counts = useMemo(() => countByStatus(visible), [visible]);
 
+  const options = useMemo(() => filterOptions(visible), [visible]);
+  const filterCount = activeFilterCount(filters);
+  const matched = useMemo(() => visible.filter((u) => matchesFilters(u, filters)), [visible, filters]);
+  const mutedIds = useMemo(
+    () => (filterCount ? new Set(visible.filter((u) => !matchesFilters(u, filters)).map((u) => u._id)) : null),
+    [visible, filters, filterCount]
+  );
+
   const find = (id) => {
     const unit = byId[id];
     if (!unit) return;
     if (unit.polygon?.length) viewport.focusBounds(getBounds(unit.polygon));
     openDetails(id);
+  };
+
+  const changeTower = (name) => {
+    const first = mapFloors.find((f) => (f.tower || '') === name);
+    setTowerName(name);
+    if (first) changeFloor(first._id);
   };
 
   const changeFloor = (id) => {
@@ -161,9 +186,26 @@ export default function MapViewer({
     <div ref={setRoot} data-map-viewer className={`pm-root flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 ${className} ${full ? '!rounded-none !border-0' : ''}`}>
       {isApartment && mapFloors.length > 0 && (
         <div className="flex-none space-y-2.5 border-b border-slate-200 px-4 py-3">
-          <FloorSelector floors={mapFloors} activeId={floorId} onChange={changeFloor} />
+          {towers.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Towers">
+              <Building2 size={16} className="flex-none text-slate-400" />
+              {towers.map((t) => (
+                <button key={t} type="button" role="tab" aria-selected={t === towerName} onClick={() => changeTower(t)}
+                        className={`flex-none rounded-full border px-4 py-1.5 text-sm font-semibold transition ${
+                          t === towerName ? 'border-slate-900 bg-slate-900 text-white shadow-sm' : 'border-slate-300 bg-white text-slate-600 hover:border-slate-500'}`}>
+                  {t || 'Other floors'}
+                </button>
+              ))}
+            </div>
+          )}
+          <FloorSelector floors={towerFloors} activeId={floorId} onChange={changeFloor} />
           {activeFloor && showStatus && <StatusStats title={activeFloor.floorName} counts={counts} />}
         </div>
+      )}
+
+      {filtersOpen && (
+        <MapFilters filters={filters} onChange={setFilters} options={options} matched={matched.length} total={visible.length}
+                    noun={isApartment ? 'Flat' : 'Plot'} onFind={() => matched[0] && filterCount && find(matched[0]._id)} />
       )}
 
       <div className={`relative ${full ? 'min-h-0 flex-1' : heightClass}`}>
@@ -214,6 +256,7 @@ export default function MapViewer({
                 hoveredId={hover?.id}
                 selectedId={detailsId}
                 onlyStatus={onlyStatus}
+                mutedIds={mutedIds}
                 hideIdle={project.mapStyle === 'HOVER'}
                 // Flats are always filled with their status color (unless the project is
                 // "hover only"); land layouts keep the clean number-only look.
@@ -253,8 +296,15 @@ export default function MapViewer({
             ))}
           </div>
         )}
+        {showDetails && visible.length > 0 && (
+          <button type="button" data-filter-toggle aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}
+                  className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-semibold transition-colors ${
+                    filtersOpen || filterCount ? 'border-pm-600 bg-pm-50 text-pm-700' : 'border-slate-200 hover:bg-slate-50'}`}>
+            <SlidersHorizontal size={13} /> Filters{filterCount ? ` (${filterCount})` : ''}
+          </button>
+        )}
         {showDetails && findable.length > 0 && (
-          <select className="pm-input ml-auto w-auto max-w-full py-1.5 text-xs" aria-label={`Find a ${isApartment ? 'flat' : 'plot'}`} value="" onChange={(e) => find(e.target.value)}>
+          <select className="pm-input w-auto max-w-full py-1.5 text-xs" aria-label={`Find a ${isApartment ? 'flat' : 'plot'}`} value="" onChange={(e) => find(e.target.value)}>
             <option value="">Find a {isApartment ? 'flat' : 'plot'}…</option>
             {findable.map((p) => <option key={p._id} value={p._id}>{propertyTitle(p)}{showStatus ? ` — ${statusConfig[p.status]?.label || ''}` : ''}</option>)}
           </select>

@@ -311,6 +311,22 @@
 .msb .ms-nav-link:hover, .msb .ms-nav-link[aria-current='true'] { opacity: 1; }
 .msb .ms-scrollbar-progress { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 60; transform-origin: left; background: var(--ms-secondary); }
 
+/* Floating Call / WhatsApp (their sections): a column right above the assistant launcher (58px, 22px/24px in
+   globals.css; 52px, 16px on phones). Hidden while the assistant's panel is open. */
+.ms-contact { position: fixed; right: 22px; bottom: 94px; z-index: 119; display: flex; flex-direction: column; gap: 12px; align-items: flex-end; }
+.ms-contact-builder { bottom: 24px; }
+.ms-fab { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 999px; text-decoration: none;
+  color: var(--ms-on-primary, #fff); background: var(--ms-primary, #0e2a4e); box-shadow: 0 14px 30px -10px rgba(0,0,0,.45), 0 0 0 3px rgba(255,255,255,.6); }
+.ms-fab:focus-visible { outline: 3px solid var(--ms-secondary, #e4a11b); outline-offset: 3px; }
+.ms-fab-whatsapp { background: #1fa855; color: #fff; }
+.ms-fab-tip { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: #111; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.ms-fab:hover .ms-fab-tip, .ms-fab:focus-visible .ms-fab-tip { opacity: 1; }
+body:has(.botdock.is-open) .ms-contact { opacity: 0; pointer-events: none; }
+@media (max-width: 560px) { .ms-contact { right: 16px; bottom: 80px; } .ms-fab { width: 48px; height: 48px; } .ms-fab-tip { display: none; } body.ms-has-bar .ms-contact { bottom: 148px; } }
+@media (min-width: 561px) and (max-width: 767px) { body.ms-has-bar .ms-contact { bottom: 158px; } }
+@media (prefers-reduced-motion: reduce) { .ms-fab-tip { transition: none; } }
+
 /* Full-page microsite: the floating assistant takes the microsite's colours
    too (the launcher lives outside .msb, so the theme is mirrored onto <body>
    by MicrositeRenderer), and on phones it sits above the action bar. */
@@ -343,3 +359,142 @@ body.ms-themed .pm-root .pm-btn-primary { background: var(--ms-primary); color: 
   .msb .ms-pin::after { display: none; }
   .msb .ms-progress[data-state='run'] > i { animation: none; transform: scaleX(1); }
 }
+
+/* =====================================================================
+   Premium finish. Layered over the rules above: same class names, same
+   theme variables (so every template and custom theme still restyles it),
+   a more refined surface language — quiet paper, metallic accents,
+   gradient hairlines, deeper shadows, generous radius.
+   ===================================================================== */
+.ms-root.msb {
+  --ms-gold: linear-gradient(135deg, color-mix(in srgb, var(--ms-secondary) 70%, #fff) 0%, var(--ms-secondary) 42%, color-mix(in srgb, var(--ms-secondary) 78%, #000) 100%);
+  --ms-radius-xl: calc(var(--ms-radius) + 8px);
+  --ms-shadow-soft: 0 1px 1px color-mix(in srgb, var(--ms-text) 4%, transparent), 0 2px 6px -2px color-mix(in srgb, var(--ms-text) 8%, transparent), 0 28px 56px -32px color-mix(in srgb, var(--ms-text) 30%, transparent);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+.msb ::selection { background: color-mix(in srgb, var(--ms-secondary) 40%, transparent); }
+html:has(.msb) { scroll-behavior: smooth; }
+
+/* Quieter backdrops: no muddy grey corners. Light bands are clean paper with
+   a faint warm wash at the top; dark bands are a deep gradient with a fine
+   dot grid and a single rim light. */
+.msb .ms-tone-light::before {
+  background:
+    radial-gradient(70% 38% at 50% 0%, color-mix(in srgb, var(--ms-secondary) 9%, transparent), transparent 75%);
+}
+.msb .ms-tone-dark {
+  background:
+    linear-gradient(168deg, color-mix(in srgb, var(--ms-primary) 100%, #fff 6%) 0%, var(--ms-primary) 46%, color-mix(in srgb, var(--ms-primary) 82%, #000) 100%);
+}
+.msb .ms-tone-dark::before {
+  background:
+    radial-gradient(46% 60% at 96% 0%, color-mix(in srgb, var(--ms-secondary) 22%, transparent), transparent 70%),
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ms-on-primary) 9%, transparent) 1px, transparent 1.4px) 0 0 / 26px 26px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
+          mask-image: linear-gradient(180deg, #000 0%, #000 55%, transparent 100%);
+}
+.msb .ms-section + .ms-section::after { left: 12%; right: 12%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ms-secondary) 55%, transparent), transparent); opacity: .55; }
+.msb .ms-tone-light {
+  --ms-card: var(--ms-paper);
+  --ms-card-shadow: var(--ms-shadow-soft);
+}
+.msb .ms-tone-dark {
+  --ms-card: linear-gradient(160deg, color-mix(in srgb, var(--ms-on-primary) 10%, transparent), color-mix(in srgb, var(--ms-on-primary) 3%, transparent));
+}
+
+/* Headings */
+.msb .ms-eyebrow { gap: 14px; font-size: 11px; letter-spacing: .3em; font-weight: 700; color: var(--ms-accent); }
+.msb .ms-eyebrow::before { width: 40px; height: 1.5px; background: var(--ms-gold); border-radius: 2px; }
+.msb .ms-h2 { font-size: clamp(2.1rem, 1.3rem + 3.4vw, 3.9rem); line-height: 1.02; letter-spacing: -.035em; }
+.msb .ms-h2::after {
+  content: ''; display: block; width: 64px; height: 3px; margin-top: 22px; border-radius: 3px; background: var(--ms-gold);
+}
+.msb .ms-lead { font-size: clamp(1.02rem, .96rem + .35vw, 1.2rem); line-height: 1.8; }
+.msb .ms-tone-light .ms-lead { color: color-mix(in srgb, var(--ms-text) 70%, transparent); }
+
+/* Cards: a gradient hairline instead of a flat border, softer lift */
+.msb .ms-card {
+  border: 0; border-radius: var(--ms-radius-xl);
+  background: var(--ms-card);
+  box-shadow: var(--ms-card-shadow);
+  transition: box-shadow .5s var(--ms-ease), transform .5s var(--ms-ease);
+}
+.msb .ms-card::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ms-accent) 38%, transparent), var(--ms-card-line) 35%, var(--ms-card-line) 65%, color-mix(in srgb, var(--ms-secondary) 30%, transparent));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  transition: opacity .5s var(--ms-ease);
+}
+@media (hover: hover) {
+  .msb .ms-card[data-hover]:hover { box-shadow: 0 2px 4px color-mix(in srgb, var(--ms-text) 6%, transparent), 0 38px 70px -34px color-mix(in srgb, var(--ms-accent) 65%, transparent); }
+}
+.msb .ms-icon {
+  width: 52px; height: 52px;
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--ms-accent) 22%, transparent), color-mix(in srgb, var(--ms-accent) 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ms-accent) 38%, transparent), 0 8px 18px -10px color-mix(in srgb, var(--ms-accent) 70%, transparent);
+}
+.msb .ms-icon svg { width: 22px; height: 22px; }
+.msb .ms-chip { background: color-mix(in srgb, var(--ms-accent) 8%, transparent); letter-spacing: .02em; }
+
+/* Buttons: metallic accent on dark / photo, deep brand fill on light */
+.msb .ms-btn { padding: 15px 30px; min-height: 52px; letter-spacing: .03em; font-weight: 650; border-width: 1px; }
+.msb .ms-btn-sm { padding: 10px 20px; min-height: 42px; }
+.msb .ms-btn-primary {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ms-primary) 90%, #fff) 0%, var(--ms-primary) 55%, color-mix(in srgb, var(--ms-primary) 86%, #000) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent), 0 16px 30px -14px color-mix(in srgb, var(--ms-primary) 75%, transparent);
+}
+.msb .ms-invert .ms-btn-primary,
+.msb[data-ms-button='outline'] .ms-invert .ms-btn-primary {
+  background: var(--ms-gold); color: var(--ms-on-secondary);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 45%, transparent), 0 16px 34px -14px color-mix(in srgb, var(--ms-secondary) 80%, transparent);
+}
+.msb .ms-btn-secondary { border-color: color-mix(in srgb, currentColor 22%, transparent); }
+@media (hover: hover) {
+  .msb .ms-btn-primary:hover { box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 28%, transparent), 0 22px 40px -14px color-mix(in srgb, var(--ms-primary) 85%, transparent); }
+}
+
+/* Hero: a finer glass bar with a metallic top edge, bigger breathing room */
+.msb .ms-glass-panel {
+  border: 0; border-radius: var(--ms-radius-xl);
+  box-shadow: inset 0 0 0 1px var(--ms-glass-line), 0 40px 80px -36px color-mix(in srgb, var(--ms-shade) 70%, transparent);
+  backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+.msb .ms-glass-deep { background: color-mix(in srgb, var(--ms-shade) 42%, transparent); }
+.msb .ms-glass-deep::before {
+  content: ''; position: absolute; top: 0; left: 8%; right: 8%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ms-secondary) 80%, #fff), transparent);
+}
+.msb .ms-glass-panel { position: relative; }
+.msb .ms-hero-media img { filter: saturate(1.06) contrast(1.03); }
+
+/* Imagery */
+.msb .ms-tile { border-radius: var(--ms-radius-xl); box-shadow: var(--ms-shadow-soft); }
+.msb .ms-tile-veil { background: linear-gradient(180deg, transparent 50%, color-mix(in srgb, var(--ms-shade) 68%, transparent)); }
+.msb .ms-frame { padding: 1.5px; border-radius: calc(var(--ms-radius-xl) + 1px); background: var(--ms-gold); box-shadow: 0 50px 90px -52px color-mix(in srgb, var(--ms-accent) 70%, transparent); }
+.msb .ms-frame > * { border-radius: var(--ms-radius-xl); background: color-mix(in srgb, var(--ms-primary) 55%, var(--ms-paper)); }
+.msb .ms-tone-light .ms-frame > * { background: var(--ms-paper); }
+.msb .ms-map-embed iframe { filter: grayscale(.25) saturate(.9); }
+
+/* Form: lifted sheet with a metallic header edge */
+.msb .ms-form-card {
+  position: relative; border-radius: var(--ms-radius-xl); overflow: hidden;
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--ms-shade) 8%, transparent), 0 50px 90px -44px color-mix(in srgb, var(--ms-shade) 55%, transparent);
+}
+.msb .ms-form-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--ms-gold); }
+.msb .ms-form-card .input, .msb .ms-form-card .textarea, .msb .ms-form-card .select { border-radius: calc(var(--ms-radius) - 2px); }
+
+/* Navbar and footer */
+.msb header { box-shadow: 0 1px 0 color-mix(in srgb, currentColor 8%, transparent); }
+.msb .ms-nav-link { letter-spacing: .04em; font-size: 13px; text-transform: none; }
+.msb footer.ms-section { padding-block: calc(var(--ms-pad-y) * 1.1); }
+.msb footer.ms-section .ms-display { background: var(--ms-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.msb footer.ms-section::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--ms-gold); opacity: .9; }
+
+/* Small screens: keep the finish, trim the weight */
+@media (max-width: 640px) {
+  .msb .ms-h2::after { width: 48px; margin-top: 16px; }
+  .msb .ms-btn { padding: 14px 24px; }
+  .msb .ms-card { border-radius: calc(var(--ms-radius) + 4px); }
+}
+@media (prefers-reduced-motion: reduce) { html:has(.msb) { scroll-behavior: auto; } }

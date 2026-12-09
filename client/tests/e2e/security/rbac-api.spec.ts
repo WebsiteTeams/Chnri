@@ -120,12 +120,13 @@ async () => {
   const agentLeads = (await json(await agent.get('/leads/mine'))).data || [];
   const owner = await asRole('owner');
   const ownerLeads = JSON.stringify(await json(await owner.get('/leads/mine')));
-  if (agentLeads.length) {
+  expect(agentLeads.length, 'the agent needs a lead, or nothing is checked').toBeGreaterThan(0);
+  {
     for (const l of agentLeads.slice(0, 3)) {
       expect.soft(ownerLeads, `lead ${l.id} leaked`).not.toContain(l.id);
       expect.soft([403, 404], 'reading').toContain((await owner.get(`/leads/${l.id}`)).status());
-      expect.soft([403, 404], 'note').toContain((await owner.post(`/leads/${l.id}/notes`, { note: 'QA-E2E' })).status());
-      expect.soft([403, 404], 'stage').toContain((await owner.patch(`/leads/${l.id}/stage`, { stage: 'contacted' })).status());
+      expect.soft([403, 404], 'note').toContain((await owner.post(`/leads/${l.id}/notes`, { text: 'QA-E2E note' })).status());
+      expect.soft([403, 404], 'stage').toContain((await owner.patch(`/leads/${l.id}/stage`, { status: 'contacted' })).status());
     }
   }
   const agentSites = (await json(await agent.get('/microsites/mine'))).data || [];

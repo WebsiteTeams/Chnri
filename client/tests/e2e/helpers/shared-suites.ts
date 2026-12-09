@@ -69,7 +69,8 @@ export function listerSuite(role: RoleKey, prefix: string, opts: { reviewed?: bo
       }
       await page.getByRole('button', { name: /^Continue/ }).click();
       await page.getByRole('button', { name: /Submit Property for Verification/ }).click();
-      await expect(page.getByText('Confirm the declaration to submit')).toBeVisible();
+      // the same words also appear in a pop-up: the one that must be there is beside the field
+      await expect(page.locator('p.err-text', { hasText: 'Confirm the declaration to submit' })).toBeVisible();
       const mine = JSON.stringify(await json(await (await asRole(role)).get('/properties/mine/list')));
       expect(mine).not.toContain(title);
     });
@@ -214,18 +215,20 @@ export function leadsSuite(role: RoleKey, prefix: string, path = '/dashboard/lea
     async () => {
       const api = await asRole(role);
       const leads = (await json(await api.get('/leads/mine?limit=50'))).data as any[];
-      test.skip(!leads.length, 'This account has no leads to move');
-      const lead = leads[0];
-      const next = lead.status === 'contacted' ? 'new' : 'contacted';
-      const res = await api.patch(`/leads/${lead.id}/stage`, { stage: next, status: next });
-      expect([200, 204, 422], await res.text()).toContain(res.status());
-      if (res.status() === 200) {
-        const now = (await json(await api.get(`/leads/${lead.id}`))).data;
-        expect(now.status ?? now.stage).toBe(next);
-        await api.patch(`/leads/${lead.id}/stage`, { stage: lead.status, status: lead.status });
-      }
+      // a booked lead is closed for stage changes (409)
+      const lead = leads.find((l) => l.status !== 'booked');
+      test.skip(!lead, 'This account has no open lead to move');
+      // stages: server/src/routes/lead.routes.js STAGE_VALUES
+      const next = lead.status === 'contacted' ? 'nurturing' : 'contacted';
+      const res = await api.patch(`/leads/${lead.id}/stage`, { status: next });
+      expect(res.status(), await res.text()).toBe(200);
+      expect((await json(await api.get(`/leads/${lead.id}`))).data.status).toBe(next);
+      const mine = (await json(await api.get('/leads/mine?limit=50'))).data as any[];
+      expect(mine.find((l) => l.id === lead.id).status).toBe(next);
       const stranger = await asRole(role === 'buyer' ? 'owner' : 'buyer');
-      expect([403, 404]).toContain((await stranger.patch(`/leads/${lead.id}/stage`, { stage: 'closed', status: 'closed' })).status());
+      expect((await stranger.patch(`/leads/${lead.id}/stage`, { status: 'lost' })).status()).toBe(403);
+      expect((await json(await api.get(`/leads/${lead.id}`))).data.status).toBe(next);
+      await api.patch(`/leads/${lead.id}/stage`, { status: lead.status });
     });
 }
 

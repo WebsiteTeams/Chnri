@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
  */
 export default function ImageReveal({ src, alt = '', className = '', ratio = 'aspect-[4/5]' }) {
   return (
-    <div className={`relative overflow-hidden ${ratio} ${className}`}>
+    <div className={`relative overflow-hidden rounded-[1.25rem] ${ratio} ${className}`}>
       <motion.img
         src={src}
         alt={alt}
@@ -17,6 +17,7 @@ export default function ImageReveal({ src, alt = '', className = '', ratio = 'as
         transition={{ duration: 1.6, ease: [0.16, 1, 0.3, 1] }}
         className="absolute inset-0 h-full w-full object-cover"
       />
+      <div className="pointer-events-none absolute inset-0 rounded-[inherit] ring-1 ring-inset ring-black/10" />
       <motion.div
         initial={{ scaleY: 1 }}
         whileInView={{ scaleY: 0 }}

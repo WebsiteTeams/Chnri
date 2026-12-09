@@ -128,3 +128,52 @@ describe('the image under the shapes', () => {
     assert.equal((await put(p, { layoutImage: OTHER_IMAGE }, t.stranger)).status, 403);
   });
 });
+
+describe('towers', () => {
+  async function building() {
+    const p = await h.makeProperty(owner, { propertyType: 'apartment', status: 'active' });
+    const saved = await api('PUT', `/plot-maps/property/${p._id}`, { token: t.owner, body: { layoutImage: IMAGE } });
+    return { p, mapId: saved.json.data.project._id };
+  }
+  const addFloor = (mapId, body, token = t.owner) => api('POST', `/plot-maps/${mapId}/floors`, { token, body });
+
+  test('the same floor number can exist in different towers but not twice in one', async () => {
+    const { mapId } = await building();
+    assert.equal((await addFloor(mapId, { floorName: 'Floor 1', floorNumber: 1, tower: 'Tower A' })).status, 201);
+    assert.equal((await addFloor(mapId, { floorName: 'Floor 1', floorNumber: 1, tower: 'Tower B' })).status, 201);
+    assert.equal((await addFloor(mapId, { floorName: 'Floor 1', floorNumber: 1, tower: ' Tower A ' })).status, 409);
+    assert.equal((await addFloor(mapId, { floorName: 'Floor 1', floorNumber: 1 })).status, 201, 'no tower is its own group');
+    assert.equal((await addFloor(mapId, { floorName: 'Floor 1', floorNumber: 1 })).status, 409);
+    assert.equal((await addFloor(mapId, { floorName: 'x', floorNumber: 2, tower: 'T'.repeat(61) })).status, 400);
+  });
+
+  test('a tower is stored, kept on rename, and published', async () => {
+    const { p, mapId } = await building();
+    const made = await addFloor(mapId, { floorName: 'Ground', floorNumber: 0, tower: 'Tower A' });
+    const floor = made.json.data.floors[0];
+    assert.equal(floor.tower, 'Tower A');
+    const renamed = await api('PUT', `/plot-maps/${mapId}/floors/${floor._id}`, { token: t.owner, body: { floorName: 'Lobby' } });
+    assert.equal(renamed.json.data.floors[0].tower, 'Tower A', 'rename leaves the tower');
+    const moved = await api('PUT', `/plot-maps/${mapId}/floors/${floor._id}`, { token: t.owner, body: { tower: 'Tower C' } });
+    assert.equal(moved.json.data.floors[0].tower, 'Tower C');
+    const flat = await api('POST', `/plot-maps/${mapId}/units`, { token: t.owner, body: { propertyNumber: 'A1', floorId: floor._id, polygon: SQUARE } });
+    assert.equal(flat.status, 201, flat.text);
+    assert.equal((await publish(mapId)).status, 200);
+    const live = (await open(p)).json.data;
+    assert.equal(live.floors[0].tower, 'Tower C');
+    assert.equal(live.floors[0].flats.length, 1);
+  });
+
+  test('floors saved before towers existed read back with an empty tower', async () => {
+    const { p, mapId } = await building();
+    await PlotMap.updateOne({ _id: mapId }, { $push: { floors: { floorName: 'Old floor', floorNumber: 3, order: 3 } } });
+    assert.equal((await read(p)).json.data.floors[0].tower, '');
+  });
+
+  test('only the lister can add a floor to a tower', async () => {
+    const { mapId } = await building();
+    for (const token of [null, t.stranger]) {
+      assert.ok([401, 403].includes((await addFloor(mapId, { floorName: 'F', floorNumber: 1, tower: 'A' }, token)).status));
+    }
+  });
+});

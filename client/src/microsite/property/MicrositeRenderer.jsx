@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MotionConfig, motion, useScroll, useSpring, AnimatePresence } from 'framer-motion';
 import '../microsite.css';
 import './premium.css';
@@ -7,6 +7,7 @@ import { resolveTheme } from './theme.js';
 import MicrositeNavbar from './MicrositeNavbar.jsx';
 import ThemedButton from './ThemedButton.jsx';
 import { Phone } from '../../components/Icons.jsx';
+import FloatingContact from './FloatingActions.jsx';
 
 /** Thin reading-progress line across the top of a full-page microsite. */
 function ScrollProgress() {
@@ -84,7 +85,7 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
   // template preview). Only then does it own page-level things: the progress
   // line, and the assistant launcher (which lives outside this tree, so the
   // theme colours are mirrored onto <body> for it — see premium.css).
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = rootRef.current;
     const body = root?.ownerDocument?.body;
     if (!body || root.parentElement?.tagName !== 'MAIN') return undefined;
@@ -103,6 +104,14 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
   if (!property) return null;
   const visible = sections.filter((s) => s.isVisible !== false).sort((a, b) => (a.sectionOrder ?? 0) - (b.sectionOrder ?? 0));
   const hasEnquiry = visible.some((s) => s.sectionType === 'enquiryForm');
+  // Call CTA / WhatsApp CTA sections are painted as floating icons, not panels,
+  // and only a microsite that has the section gets the icon.
+  const FLOAT = { callCta: 'call', whatsappCta: 'whatsapp' };
+  const isFloat = (s) => Boolean(FLOAT[s.sectionType]);
+  const kinds = [...new Set(visible.filter(isFloat).map((s) => FLOAT[s.sectionType]))];
+  // Template previews and other embeds keep the ordinary panels; the live page and the builder use icons.
+  const useIcons = fullPage || Boolean(editor);
+  const inFlow = !useIcons || editor ? visible : visible.filter((s) => !isFloat(s));
 
   // Each section gets a unique id: the first of its anchor keeps the plain
   // one (what links point at), later ones are numbered.
@@ -128,7 +137,7 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
       <div ref={rootRef} className={`ms-root msb ${editor ? 'ms-editing' : ''} ${className}`} style={theme.cssVars} {...theme.data} {...editing}>
         {fullPage && <ScrollProgress />}
         <MicrositeNavbar property={property} navbar={navbar} theme={theme} overHero={visible[0]?.sectionType === 'hero'} />
-        {visible.map((s, i) => {
+        {inFlow.map((s, i) => {
           const entry = SECTION_REGISTRY[s.sectionType];
           if (!entry) return null;
           const Comp = entry.component;
@@ -147,10 +156,15 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
           return (
             <div key={key} className={`ms-edit ${editor.selectedId === s.id ? 'on' : ''}`} data-ms-edit={s.id}
                  data-label={entry.label} data-empty={`${entry.label}: nothing to show yet. Click to add content.`}>
-              {body}
+              {isFloat(s) && useIcons ? (
+                <p className="tiny" style={{ margin: 0, padding: '14px 12px', textAlign: 'center', background: 'rgba(0,0,0,.05)' }}>
+                  {entry.label}: shown as a floating {FLOAT[s.sectionType] === 'call' ? 'Call' : 'WhatsApp'} icon in the corner of the page.
+                </p>
+              ) : body}
             </div>
           );
         })}
+        {(fullPage || editor) && kinds.length > 0 && <FloatingContact property={property} kinds={kinds} inBuilder={Boolean(editor)} />}
         {!editor && (hasEnquiry || property.owner_phone) && <MobileActionBar rootRef={rootRef} property={property} navbar={navbar} hasEnquiry={hasEnquiry} />}
       </div>
     </MotionConfig>

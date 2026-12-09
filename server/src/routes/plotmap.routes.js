@@ -96,7 +96,7 @@ async function shapeFloors(map) {
     stats
       .filter((s) => String(s._id.floorId) === String(floor._id))
       .forEach((s) => addCount(counts, s._id.status, s.count));
-    return { _id: String(floor._id), floorName: floor.floorName, floorNumber: floor.floorNumber, order: floor.order, stats: counts };
+    return { _id: String(floor._id), floorName: floor.floorName, floorNumber: floor.floorNumber, order: floor.order, tower: floor.tower || '', stats: counts };
   });
 }
 
@@ -199,8 +199,14 @@ function readFloor(body) {
   const raw = body?.floorNumber;
   const floorNumber = raw === '' || raw === null || raw === undefined ? NaN : Number(raw);
   if (!Number.isFinite(floorNumber)) throw new HttpError(400, 'Floor number is required');
-  return { floorName, floorNumber };
+  const tower = String(body?.tower ?? '').trim();
+  if (tower.length > 60) throw new HttpError(400, 'Tower name is too long');
+  return { floorName, floorNumber, tower };
 }
+
+// A floor number is unique inside one tower (or the whole map when it has none).
+const sameSlot = (a, b) => a.floorNumber === b.floorNumber && (a.tower || '') === (b.tower || '');
+const slotLabel = (f) => `Floor number ${f.floorNumber}${f.tower ? ` in ${f.tower}` : ''} already exists`;
 
 /** POST /:mapId/floors — one floor `{ floorName, floorNumber }`, or several `{ floors: [...] }`. */
 router.post('/:mapId/floors', requireAuth, asyncHandler(async (req, res) => {
@@ -210,9 +216,7 @@ router.post('/:mapId/floors', requireAuth, asyncHandler(async (req, res) => {
   const incoming = (Array.isArray(req.body?.floors) ? req.body.floors : [req.body]).map(readFloor);
   if (map.floors.length + incoming.length > C.MAX_FLOORS) throw new HttpError(400, `A map can have at most ${C.MAX_FLOORS} floors`);
   for (const floor of incoming) {
-    if (map.floors.some((f) => f.floorNumber === floor.floorNumber)) {
-      throw new HttpError(409, `Floor number ${floor.floorNumber} already exists`);
-    }
+    if (map.floors.some((f) => sameSlot(f, floor))) throw new HttpError(409, slotLabel(floor));
     map.floors.push({ ...floor, order: floor.floorNumber });
   }
   map.hasUnpublishedChanges = true;
@@ -225,9 +229,13 @@ router.put('/:mapId/floors/:floorId', requireAuth, asyncHandler(async (req, res)
   const floor = map.floors.id(req.params.floorId);
   if (!floor) throw new HttpError(404, 'Floor not found');
 
-  const next = readFloor({ floorName: req.body?.floorName ?? floor.floorName, floorNumber: req.body?.floorNumber ?? floor.floorNumber });
-  if (map.floors.some((f) => String(f._id) !== String(floor._id) && f.floorNumber === next.floorNumber)) {
-    throw new HttpError(409, `Floor number ${next.floorNumber} already exists`);
+  const next = readFloor({
+    floorName: req.body?.floorName ?? floor.floorName,
+    floorNumber: req.body?.floorNumber ?? floor.floorNumber,
+    tower: req.body?.tower ?? floor.tower,
+  });
+  if (map.floors.some((f) => String(f._id) !== String(floor._id) && sameSlot(f, next))) {
+    throw new HttpError(409, slotLabel(next));
   }
   Object.assign(floor, next, { order: next.floorNumber });
   map.hasUnpublishedChanges = true;

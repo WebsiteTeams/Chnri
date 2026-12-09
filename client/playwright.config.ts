@@ -11,6 +11,8 @@ for (const u of [baseURL, apiURL]) {
     throw new Error(`E2E tests change data. Refusing to run against ${new URL(u).hostname}.`);
   }
 }
+// E2E_FULL_CROSS=1 runs every selected test in Firefox and WebKit, not only the tagged ones
+const crossGrep = process.env.E2E_FULL_CROSS ? /.*/ : /@cross/;
 const own = !process.env.E2E_BASE_URL; // otherwise the caller already started both servers
 
 export default defineConfig({
@@ -22,7 +24,9 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   // files run side by side; the tests inside a file run in order, because some create and then edit records
   fullyParallel: false,
-  workers: process.env.CI ? 2 : 6,
+  // two by default: more browsers than that stall local HTTP on this kind of machine
+  // (see docs/qa/CROSS_BROWSER_AND_PERFORMANCE_REPORT.md); E2E_WORKERS overrides
+  workers: Number(process.env.E2E_WORKERS) || 2,
   retries: process.env.CI ? 2 : 0,
   forbidOnly: !!process.env.CI,
   reporter: [
@@ -41,8 +45,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     // the other engines run the tests tagged @cross: sign-in, public pages, each role's dashboard
-    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } }, grep: /@cross/ },
-    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } }, grep: /@cross/ },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } }, grep: crossGrep },
+    { name: 'webkit', use: { ...devices['Desktop Safari'], viewport: { width: 1440, height: 900 } }, grep: crossGrep },
   ],
   webServer: own ? [
     {

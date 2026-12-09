@@ -21,7 +21,7 @@ import VisitCTA from './components/VisitCTA.jsx';
  */
 export default function PropertyMicrosite() {
   return (
-    <div className="ms-root font-body">
+    <div className="ms-root ms-brochure font-body">
       <StickyNavigation propertyName={property.name} />
       <MobileCTA phone={property.phone} />
 

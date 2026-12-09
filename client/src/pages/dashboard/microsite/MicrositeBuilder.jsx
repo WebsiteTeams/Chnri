@@ -22,7 +22,7 @@ import IframePreview from '../../../microsite/property/IframePreview.jsx';
 import { SECTION_REGISTRY } from '../../../microsite/property/registry.js';
 import { resolveTheme } from '../../../microsite/property/theme.js';
 import {
-  propertyImages, heroSlides, imageMapSource, normalizeHotspots, HERO_SLIDE_LIMIT, HOTSPOT_LIMIT,
+  propertyImages, heroSlides, imageMapSource, normalizeHotspots, HERO_SLIDE_LIMIT, HOTSPOT_LIMIT, HOTSPOT_IMAGE_LIMIT, HOTSPOT_CATEGORIES, BROCHURE_FILE_LIMIT, BROCHURE_KINDS, brochureFiles,
 } from '../../../microsite/property/media.js';
 import * as D from '../../../microsite/builder/document.js';
 import { createHistory, record, undo, redo, canUndo, canRedo } from '../../../microsite/builder/history.js';
@@ -698,10 +698,31 @@ function ImageMapEditor({ property, data, onData }) {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
     const y = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
-    onData({ image, hotspots: [...hotspots, { x, y, label: '', description: '' }] });
+    onData({ image, hotspots: [...hotspots, { x, y, label: '', description: '', category: '', images: [] }] });
   }
   function updatePoint(i, patch) {
     onData({ hotspots: hotspots.map((h, idx) => (idx === i ? { ...h, ...patch } : h)) });
+  }
+  // Drag a numbered point to move it. Positions stay % of the image.
+  function dragPoint(e, i) {
+    e.stopPropagation();
+    const box = e.currentTarget.parentElement.getBoundingClientRect();
+    const el = e.currentTarget;
+    el.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const x = Math.min(100, Math.max(0, Math.round(((ev.clientX - box.left) / box.width) * 1000) / 10));
+      const y = Math.min(100, Math.max(0, Math.round(((ev.clientY - box.top) / box.height) * 1000) / 10));
+      updatePoint(i, { x, y });
+    };
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+  function togglePhoto(i, src) {
+    const have = hotspots[i].images || [];
+    const next = have.includes(src) ? have.filter((u) => u !== src) : have.length >= HOTSPOT_IMAGE_LIMIT ? have : [...have, src];
+    updatePoint(i, { images: next });
   }
 
   const plotMap = property.plot_map;
@@ -747,7 +768,8 @@ function ImageMapEditor({ property, data, onData }) {
           <div onClick={addPoint} style={{ position: 'relative', cursor: full ? 'default' : 'crosshair', borderRadius: 6, overflow: 'hidden', border: '1px solid var(--line)' }}>
             <img src={image} alt="" style={{ width: '100%', display: 'block' }} />
             {hotspots.map((h, i) => (
-              <span key={i} style={{ position: 'absolute', left: `${h.x}%`, top: `${h.y}%`, transform: 'translate(-50%, -50%)', width: 20, height: 20, borderRadius: 10, background: '#e4a11b', border: '2px solid #fff', color: '#1a1a1a', fontSize: 10, fontWeight: 700, lineHeight: '16px', textAlign: 'center', pointerEvents: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.4)' }}>{i + 1}</span>
+              <span key={i} role="button" aria-label={`Point ${i + 1} — drag to move`} title="Drag to move" onPointerDown={(e) => dragPoint(e, i)} onClick={(e) => e.stopPropagation()}
+                    style={{ position: 'absolute', left: `${h.x}%`, top: `${h.y}%`, transform: 'translate(-50%, -50%)', width: 24, height: 24, borderRadius: 12, background: '#e4a11b', border: '2px solid #fff', color: '#1a1a1a', fontSize: 11, fontWeight: 700, lineHeight: '20px', textAlign: 'center', cursor: 'grab', touchAction: 'none', boxShadow: '0 1px 4px rgba(0,0,0,.4)' }}>{i + 1}</span>
             ))}
           </div>
         </div>
@@ -763,10 +785,64 @@ function ImageMapEditor({ property, data, onData }) {
             </button>
           </div>
           <input className="input input-sm" placeholder="Label (e.g. Master bedroom)" value={h.label} onChange={(e) => updatePoint(i, { label: e.target.value })} />
+          <select className="input input-sm" aria-label={`Point ${i + 1} area`} value={h.category} onChange={(e) => updatePoint(i, { category: e.target.value })}>
+            {HOTSPOT_CATEGORIES.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
           <input className="input input-sm" placeholder="Description (optional)" value={h.description} onChange={(e) => updatePoint(i, { description: e.target.value })} />
+          {choices.length > 0 && (
+            <div className="stack" style={{ gap: 4 }}>
+              <span className="tiny muted">Photos for this point (up to {HOTSPOT_IMAGE_LIMIT})</span>
+              <ImageChooser images={propertyImages(property)} selected={h.images} onToggle={(src) => togglePhoto(i, src)} />
+            </div>
+          )}
         </div>
       ))}
     </>
+  );
+}
+
+/** Download Brochure editor: the collection of files visitors can download. Each
+ *  is a name, an address (a link to a PDF or image the lister already hosts) and a
+ *  kind. The listing's floor plan is offered too unless switched off. */
+function BrochureEditor({ property, data, onData }) {
+  const files = Array.isArray(data.files) ? data.files : [];
+  const full = files.length >= BROCHURE_FILE_LIMIT;
+  const update = (i, patch) => onData({ files: files.map((f, idx) => (idx === i ? { ...f, ...patch } : f)) });
+  const shown = brochureFiles(property, data);
+  const badUrl = (u) => u && !/^https?:\/\//i.test(u.trim());
+  return (
+    <div className="stack" style={{ gap: 8 }} data-brochure-editor>
+      <span className="tiny strong">Files to download ({files.length}/{BROCHURE_FILE_LIMIT})</span>
+      <p className="tiny muted">Paste the link to each file (for example a PDF in your own storage). Visitors open it with one click.</p>
+      {files.map((f, i) => (
+        <div key={i} className="card card-p stack" style={{ gap: 6, padding: 8 }}>
+          <div className="row-between">
+            <span className="tiny strong">File {i + 1}</span>
+            <button type="button" className="btn btn-xs" style={{ background: 'transparent', color: 'var(--red-600, #dc2626)' }} title="Remove file" aria-label={`Remove file ${i + 1}`}
+                    onClick={() => onData({ files: files.filter((_, idx) => idx !== i) })}>
+              <Trash style={{ width: 14, height: 14 }} />
+            </button>
+          </div>
+          <input className="input input-sm" maxLength={80} placeholder="Name (e.g. Project brochure)" aria-label={`File ${i + 1} name`} value={f.label || ''} onChange={(e) => update(i, { label: e.target.value })} />
+          <input className="input input-sm" maxLength={600} placeholder="https://… link to the file" aria-label={`File ${i + 1} address`} value={f.url || ''} onChange={(e) => update(i, { url: e.target.value })} />
+          {badUrl(f.url) && <span className="tiny" style={{ color: 'var(--red-600, #dc2626)' }}>The address must start with http:// or https://</span>}
+          <select className="input input-sm" aria-label={`File ${i + 1} kind`} value={f.kind || 'brochure'} onChange={(e) => update(i, { kind: e.target.value })}>
+            {BROCHURE_KINDS.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </div>
+      ))}
+      <button type="button" className="btn btn-xs btn-outline" style={{ alignSelf: 'flex-start' }} disabled={full}
+              onClick={() => onData({ files: [...files, { label: '', url: '', kind: files.length ? 'other' : 'brochure' }] })}>
+        {full ? `Maximum of ${BROCHURE_FILE_LIMIT} files` : '+ Add a file'}
+      </button>
+      {property.floor_plan_url && (
+        <label className="tiny" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input type="checkbox" checked={data.includeFloorPlan !== false} onChange={(e) => onData({ includeFloorPlan: e.target.checked })} />
+          Also offer this listing’s floor plan
+        </label>
+      )}
+      <p className="tiny muted">{shown.length ? `Visitors will see ${shown.length} download${shown.length === 1 ? '' : 's'}.` : 'Nothing to offer yet, so this section is not shown to visitors.'}</p>
+    </div>
   );
 }
 
@@ -889,6 +965,7 @@ function SectionSettings({ section, property, onData, onSettings }) {
       )}
 
       {type === 'imageMap' && <ImageMapEditor property={property} data={data} onData={onData} />}
+      {type === 'brochureCta' && <BrochureEditor property={property} data={data} onData={onData} />}
 
       {type === 'gallery' && (
         <Pick label="Columns" value={settings.columns || 3} options={[['2', '2'], ['3', '3'], ['4', '4']]} onChange={(v) => onSettings({ columns: Number(v) })} />

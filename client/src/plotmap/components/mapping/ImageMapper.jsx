@@ -8,6 +8,7 @@ import useMediaQuery from '../../hooks/useMediaQuery';
 import { useConfirm } from '../../confirm';
 import { propertyService } from '../../services';
 import { getBounds } from '../../utils/geometry';
+import { circlePolygon, rectPolygon } from '../../utils/mapFilters';
 import { propertyTitle } from '../../utils/format';
 import { countByStatus } from '../../utils/statusConfig';
 import { packRecovery, readRecovery, recoveryKey } from '../../utils/mapChecks';
@@ -30,6 +31,8 @@ const CLOSE_SNAP_DISTANCE = 12; // screen px: clicking this close to the first p
 
 const MODE_HINTS = {
   select: 'Click a shape to view its details. Drag to pan · scroll to zoom.',
+  rect: 'Drag from one corner to the opposite corner. The shape can be refined afterwards with Edit.',
+  circle: 'Drag from the centre out to the edge. The shape can be refined afterwards with Edit.',
   draw: 'Click each corner of the plot or flat. Click the first point or press Enter to finish · Esc to cancel.',
   edit: 'Select a shape, then drag its corners. Click a + to add a corner · double-click or right-click a corner to delete it.',
   delete: 'Click a shape to delete it.',
@@ -76,6 +79,7 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [cursorPoint, setCursorPoint] = useState(null);
+  const [shapePreview, setShapePreview] = useState(null); // outline while a rectangle / circle is being dragged
   const [hoveredId, setHoveredId] = useState(null);
   const [savingAll, setSavingAll] = useState(false);
   const [listOpen, setListOpen] = useState(false);
@@ -184,25 +188,33 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
     return '01';
   };
 
+  const newShapeDefaults = () => ({
+    propertyNumber: nextPropertyNumber(),
+    name: '',
+    status: 'AVAILABLE',
+    areaUnit: 'sq.ft',
+    // Plots are priced per sq.ft, flats as a total — either can be changed in the form.
+    priceType: isApartment ? 'TOTAL' : 'PER_SQFT',
+    type: isApartment ? 'FLAT' : 'PLOT',
+    floorId,
+    images: [],
+  });
+
   const completeDraft = () => {
     if (draft.length < 3) {
       toast.error('A shape needs at least 3 corners');
       return;
     }
     const isRedraw = Boolean(editor.redrawId);
-    editor.completeDraft({
-      propertyNumber: nextPropertyNumber(),
-      name: '',
-      status: 'AVAILABLE',
-      areaUnit: 'sq.ft',
-      // Plots are priced per sq.ft, flats as a total — either can be changed in the form.
-      priceType: isApartment ? 'TOTAL' : 'PER_SQFT',
-      type: isApartment ? 'FLAT' : 'PLOT',
-      floorId,
-      images: [],
-    });
+    editor.completeDraft(newShapeDefaults());
     setCursorPoint(null);
     if (isRedraw) toast.success('Shape replaced. Click Save to keep it.');
+  };
+
+  // Rectangle / circle: one drag makes the whole outline, stored as a polygon.
+  const outlineFor = (start, end) => {
+    const ratio = viewport.natural ? viewport.natural.width / viewport.natural.height : 1;
+    return mode === 'circle' ? circlePolygon(start, end, ratio) : rectPolygon(start, end);
   };
 
   const isNearFirstPoint = (point) => {
@@ -213,7 +225,7 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
 
   // ---------- Canvas interaction ----------
   const handleTap = ({ point, target }) => {
-    if (!point || mode === 'pan') return;
+    if (!point || mode === 'pan' || mode === 'rect' || mode === 'circle') return;
     const id = target.closest?.('[data-id]')?.getAttribute('data-id') || null;
 
     if (mode === 'draw') {
@@ -237,6 +249,20 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
   };
 
   const handleDragStart = ({ point, target }) => {
+    if ((mode === 'rect' || mode === 'circle') && point) {
+      const start = point;
+      let last = point;
+      return {
+        move: (p) => { last = p; setShapePreview(outlineFor(start, p)); },
+        end: () => {
+          setShapePreview(null);
+          const outline = outlineFor(start, last);
+          if (!outline) { toast('Drag a larger area to draw the shape'); return; }
+          editor.setDraft(outline);
+          editor.completeDraft(newShapeDefaults());
+        },
+      };
+    }
     if (mode !== 'edit' || !editor.selectedId) return null;
     const id = editor.selectedId;
 
@@ -407,6 +433,8 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
       } else if (key === 'v') editor.setMode('select');
       else if (key === 'h') editor.setMode('pan');
       else if (key === 'd') editor.setMode('draw');
+      else if (key === 'r') editor.setMode('rect');
+      else if (key === 'c') editor.setMode('circle');
       else if (key === 'e') editor.setMode('edit');
       else if (key === 'x') editor.setMode('delete');
       else if (key === '+' || key === '=') viewport.zoomIn();
@@ -419,7 +447,7 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
   });
 
   // ---------- Render ----------
-  const cursor = mode === 'draw' ? 'crosshair' : mode === 'delete' ? 'not-allowed' : 'grab';
+  const cursor = mode === 'draw' || mode === 'rect' || mode === 'circle' ? 'crosshair' : mode === 'delete' ? 'not-allowed' : 'grab';
   const published = project.publishStatus === 'PUBLISHED';
   const savedItems = items.filter((i) => !i.isNew);
   const editPolygon = mode === 'edit' && selectedItem ? selectedItem.polygon : null;
@@ -628,8 +656,12 @@ export default function ImageMapper({ project, floor, floors = [], imageUrl, ini
                     hoveredId={mode === 'draw' ? null : hoveredId}
                     selectedId={editor.selectedId}
                     dimmedId={editPolygon ? editor.selectedId : null}
-                    interactive={mode !== 'draw'}
+                    interactive={mode !== 'draw' && mode !== 'rect' && mode !== 'circle'}
                   />
+                  {shapePreview && (
+                    <polygon points={shapePreview.map((p) => `${p.x * width},${p.y * height}`).join(' ')} fill="#2563eb" fillOpacity="0.2"
+                             stroke="#2563eb" strokeWidth={2 / scale} strokeDasharray={`${6 / scale} ${4 / scale}`} pointerEvents="none" />
+                  )}
                   <PolygonEditor
                     width={width}
                     height={height}

@@ -16,6 +16,9 @@ const floorSchema = new mongoose.Schema({
   floorName: { type: String, required: [true, 'Floor name is required'], trim: true, maxlength: 60 },
   floorNumber: { type: Number, default: 0 },
   order: { type: Number, default: 0 },
+  // Optional tower / block this floor belongs to ("Tower A"). Empty = a
+  // single-building map, which is how every map saved before towers behaves.
+  tower: { type: String, trim: true, maxlength: 60, default: '' },
 });
 
 /**

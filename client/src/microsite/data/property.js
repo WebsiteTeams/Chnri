@@ -5,7 +5,7 @@
 export const property = {
   name: 'The Grand Oaks',
   label: 'Premium Residences',
-  location: 'OMR, Chennai',
+  address: 'OMR, Chennai',
   type: '3 & 4 BHK Villas',
   area: '2400 – 3200 Sq.Ft',
   units: '12 Exclusive Villas',

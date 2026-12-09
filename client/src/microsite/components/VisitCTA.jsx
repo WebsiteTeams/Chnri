@@ -7,16 +7,18 @@ export default function VisitCTA({ property }) {
 
   return (
     <section id="visit" className="relative flex h-[100svh] items-center justify-center overflow-hidden bg-ink text-center text-white">
-      <img src={property.ctaImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/60 to-ink/30" />
+      <img src={property.ctaImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-70" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/35" />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(70% 60% at 50% 50%, rgba(0,0,0,0.45), transparent 75%)' }} />
 
-      <div className="relative z-10 flex max-w-2xl flex-col items-center px-6">
+      <div className="ms-glass-dark relative z-10 mx-6 flex max-w-3xl flex-col items-center rounded-3xl px-6 py-14 md:px-16 md:py-20">
+        <span className="ms-gold-fill mb-8 h-[3px] w-16 rounded-full" />
         <motion.h2
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.6 }}
           transition={{ duration: 0.8 }}
-          className="ms-serif text-4xl leading-tight sm:text-5xl md:text-6xl"
+          className="ms-serif text-4xl leading-[1.05] tracking-[-0.025em] sm:text-5xl md:text-7xl"
         >
           Come see it for yourself.
         </motion.h2>
@@ -50,7 +52,7 @@ export default function VisitCTA({ property }) {
           </MagneticButton>
         </motion.div>
 
-        <p className="mt-8 text-sm uppercase tracking-[0.3em] text-white/50">{property.phone}</p>
+        <p className="mt-10 text-xs font-semibold uppercase tracking-[0.34em] text-gold">{property.phone}</p>
       </div>
     </section>
   );

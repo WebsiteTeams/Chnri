@@ -14,9 +14,19 @@
   background: #F5F2EC;
   -webkit-font-smoothing: antialiased;
 }
-.ms-root h1, .ms-root h2, .ms-root h3, .ms-root h4, .ms-root p, .ms-root ul {
+/* Everywhere except the brochure page: the original reset. */
+.ms-root:not(.ms-brochure) h1, .ms-root:not(.ms-brochure) h2, .ms-root:not(.ms-brochure) h3, .ms-root:not(.ms-brochure) h4, .ms-root:not(.ms-brochure) p, .ms-root:not(.ms-brochure) ul {
   margin: 0;
   padding: 0;
+}
+/* The brochure page (PropertyMicrosite) sets its spacing with Tailwind utilities
+   (mt-*, px-*); this reset sits in the base layer at class-level specificity so
+   those utilities win. */
+@layer base {
+  .ms-brochure :where(h1, h2, h3, h4, p, ul) {
+    margin: 0;
+    padding: 0;
+  }
 }
 /* globals.css sets `color: var(--ink)` directly on bare h1-h5 selectors (for
    the rest of the app, which is mostly dark text on light pages) — a directly
@@ -44,3 +54,51 @@
 .ms-scrollbar::-webkit-scrollbar { height: 4px; }
 .ms-scrollbar::-webkit-scrollbar-thumb { background: #B89B5E; border-radius: 4px; }
 .ms-scrollbar::-webkit-scrollbar-track { background: transparent; }
+
+/* Premium finish for the static brochure page. */
+.ms-root .ms-gold-fill { background: linear-gradient(135deg, #e6cf9a 0%, #B89B5E 45%, #8f7439 100%); }
+.ms-root .ms-gold-text { background: linear-gradient(135deg, #f6e6bd 0%, #e0c98f 50%, #cfae68 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ms-root .ms-glass-bar {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%);
+  box-shadow: 0 40px 80px -40px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.ms-root { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.ms-root ::selection { background: rgba(184, 155, 94, 0.45); }
+html:has(.ms-root) { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html:has(.ms-root) { scroll-behavior: auto; } }
+
+/* ---- Brochure design language -------------------------------------- */
+.ms-root .ms-ghost-num {
+  font-family: 'Playfair Display', serif; line-height: .8; letter-spacing: -.04em; user-select: none; pointer-events: none;
+  color: transparent; -webkit-text-stroke: 1px rgba(184, 155, 94, .45);
+}
+.ms-root .ms-ghost-num-dark { -webkit-text-stroke-color: rgba(17, 17, 17, .12); }
+/* a photo with a gold hairline offset behind it */
+.ms-root .ms-photo { position: relative; isolation: isolate; }
+.ms-root .ms-photo::before {
+  content: ''; position: absolute; inset: 18px -18px -18px 18px; z-index: -1; border-radius: 1.25rem;
+  border: 1px solid rgba(184, 155, 94, .55);
+}
+.ms-root .ms-photo > div, .ms-root .ms-photo > img { border-radius: 1.25rem; }
+.ms-root .ms-shadow-lux { box-shadow: 0 50px 90px -50px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .08); }
+.ms-root .ms-glass-dark {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .03));
+  border: 1px solid rgba(255, 255, 255, .14);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 30px 60px -36px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.ms-root .ms-paper-card {
+  background: #fff; border: 1px solid rgba(17, 17, 17, .06); border-radius: 1.25rem;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, .04), 0 30px 60px -40px rgba(17, 17, 17, .35);
+}
+.ms-root .ms-dark-band { background: linear-gradient(170deg, #1d1d1d 0%, #111 55%, #0b0b0b 100%); position: relative; }
+.ms-root .ms-dark-band::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(45% 55% at 100% 0%, rgba(184, 155, 94, .16), transparent 70%), radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .06) 1px, transparent 1.4px) 0 0 / 28px 28px;
+  -webkit-mask-image: linear-gradient(180deg, #000, transparent 90%); mask-image: linear-gradient(180deg, #000, transparent 90%);
+}
+.ms-root .ms-dark-band > * { position: relative; }
+.ms-root .ms-hairline-gold { height: 1px; background: linear-gradient(90deg, transparent, rgba(184, 155, 94, .7), transparent); }
+@media (max-width: 767px) { .ms-root .ms-photo::before { inset: 12px -8px -12px 12px; } }

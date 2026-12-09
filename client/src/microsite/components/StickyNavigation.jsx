@@ -33,7 +33,7 @@ export default function StickyNavigation({ propertyName }) {
       <header
         className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
           scrolled
-            ? 'bg-cream/85 backdrop-blur-md shadow-[0_1px_0_rgba(0,0,0,0.06)]'
+            ? 'bg-cream/95 backdrop-blur-xl shadow-[0_1px_0_rgba(184,155,94,0.35),0_18px_40px_-30px_rgba(0,0,0,0.5)]'
             /* Not scrolled yet = nav sits directly over the hero photo. White text alone
                isn't reliable against an arbitrary photo, so a permanent scrim guarantees
                contrast instead of depending on hover or where the photo happens to be light. */
@@ -50,7 +50,7 @@ export default function StickyNavigation({ propertyName }) {
               <button
                 key={l.id}
                 onClick={() => go(l.id)}
-                className={`text-xs uppercase tracking-[0.2em] transition-colors ${
+                className={`text-[11.5px] font-semibold uppercase tracking-[0.22em] transition-colors ${
                   scrolled ? 'text-ink/70 hover:text-ink' : 'text-white/90 drop-shadow-sm hover:text-white'
                 }`}
               >
@@ -82,7 +82,7 @@ export default function StickyNavigation({ propertyName }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.35 }}
-            className="fixed inset-0 z-[60] flex flex-col bg-ink px-8 py-7 lg:hidden"
+            className="ms-dark-band fixed inset-0 z-[60] flex flex-col px-8 py-7 lg:hidden"
           >
             <div className="flex items-center justify-between">
               <span className="ms-serif text-lg text-white">{propertyName}</span>

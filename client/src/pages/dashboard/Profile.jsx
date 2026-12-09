@@ -35,6 +35,7 @@ export default function Profile() {
   const setP = (k) => (e) => setPw((p) => ({ ...p, [k]: e.target.value }));
 
   const isPro = ['agent', 'builder', 'service'].includes(user.role);
+  const isBuyer = user.role === 'buyer';
 
   async function save(e) {
     e.preventDefault();

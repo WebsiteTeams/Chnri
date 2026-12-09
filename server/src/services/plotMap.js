@@ -78,6 +78,7 @@ const toPublicFloor = (floor) => ({
   floorName: floor.floorName,
   floorNumber: floor.floorNumber,
   order: floor.order,
+  tower: floor.tower || '',
 });
 
 const toPublicUnit = (unit) => ({
