@@ -13,12 +13,12 @@ const optional = (max) => text(max).nullable().optional();
 const email = z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email').max(160)]).nullable().optional();
 const phoneText = z.string().trim().regex(/^[0-9+()\-\s]{7,20}$/, 'Enter a valid phone number');
 const phone = phoneText.refine((v) => v.replace(/\D/g, '').length >= 7, 'Enter a valid phone number');
-const money = z.number({ invalid_type_error: 'Enter an amount of 0 or more' }).min(0, 'Enter an amount of 0 or more').max(100000000).nullable().optional();
+const money = z.number({ message: 'Enter an amount of 0 or more' }).min(0, 'Enter an amount of 0 or more').max(100000000).nullable().optional();
 const isDay = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v);
-const date = (message = 'Choose a date') => z.string({ required_error: message }).refine(isDay, message);
+const date = (message = 'Choose a date') => z.string({ message }).refine(isDay, message);
 const optionalDate = z.union([z.literal(''), date()]).nullable().optional();
 const moment = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Choose a date and time');
-const pick = (values, message) => z.enum(values, { errorMap: () => ({ message }) });
+const pick = (values, message) => z.enum(values, { message });
 const blankable = (schema) => z.union([z.literal(''), schema]).nullable().optional();
 
 const lead = z.object({

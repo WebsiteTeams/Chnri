@@ -11,19 +11,19 @@ const MAX_UNITS_PER_PROPERTY = 500;
 const blank = (v) => (v === '' || v === null ? null : v);
 const opt = (schema) => z.preprocess(blank, schema.nullable()).optional();
 const str = (max) => opt(z.string().trim().max(max));
-const number = () => z.coerce.number({ invalid_type_error: 'Enter a number' });
+const number = () => z.coerce.number({ message: 'Enter a number' });
 const int = (min, max) => opt(number().int('Enter a whole number').min(min).max(max));
 const amount = opt(number().min(0, 'Cannot be negative').max(1e13));
 const required = (message, schema) => z.preprocess((v) => (v === '' || v === null ? undefined : v), schema);
 
 const shape = {
-  unit_number: z.string({ required_error: 'Enter the unit number' }).trim().min(1, 'Enter the unit number').max(40)
+  unit_number: z.string({ message: 'Enter the unit number' }).trim().min(1, 'Enter the unit number').max(40)
     .refine((v) => unitKey(v), 'Enter a unit number with letters or digits'),
   unit_type: str(60),
-  bhk: required('Enter the BHK', z.coerce.number({ required_error: 'Enter the BHK', invalid_type_error: 'Enter the BHK as a number' }).int().min(0).max(20)),
+  bhk: required('Enter the BHK', z.coerce.number({ message: 'Enter the BHK as a number' }).int().min(0).max(20)),
   bathrooms: int(0, 20), balconies: int(0, 20),
   floor_no: int(-5, 200), total_floors: int(0, 200),
-  built_up_area: required('Enter the area', z.coerce.number({ required_error: 'Enter the area', invalid_type_error: 'Enter the area as a number' }).min(1, 'The area must be at least 1').max(1e9)),
+  built_up_area: required('Enter the area', z.coerce.number({ message: 'Enter the area as a number' }).min(1, 'The area must be at least 1').max(1e9)),
   area_unit: z.enum(AREA_UNITS).optional(),
   facing: str(30),
   price: amount, rent: amount, advance: amount, maintenance: amount,

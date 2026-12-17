@@ -32,7 +32,7 @@ export default function RentalLayout() {
   const load = useCallback(() => api.get('/rentals/me')
     .then((r) => { setMe(r.data); setError(''); return r.data; })
     .catch((e) => setError(errMsg(e))), []);
-  useEffect(() => { if (user && user.role !== 'employee') load(); }, [user, load]);
+  useEffect(() => { if (user && !['employee', 'telecaller'].includes(user.role)) load(); }, [user, load]);
   useEffect(() => setOpen(false), [pathname]);
 
   const org = me?.organizations.find((o) => o.id === orgId) || me?.organizations[0] || null;
@@ -50,6 +50,7 @@ export default function RentalLayout() {
   if (!ready) return <PageLoader label="Checking your session…" />;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   if (user.role === 'employee') return <Navigate to="/staff" replace />;
+  if (user.role === 'telecaller') return <Navigate to="/dashboard/telecalling" replace />;
   if (error && !me) return <div className="container section"><LoadError title="We could not open rental management" message={error} onRetry={load} /></div>;
   if (!me) return <PageLoader label="Opening rental management…" />;
 

@@ -14,8 +14,8 @@ const blank = (v) => (v === '' || v === null ? null : v);
 /** Optional field that can also be cleared by sending '' or null. */
 const opt = (schema) => z.preprocess(blank, schema.nullable()).optional();
 const str = (max) => opt(z.string().trim().max(max));
-const int = (min, max) => opt(z.coerce.number({ invalid_type_error: 'Enter a number' }).int().min(min).max(max));
-const amount = opt(z.coerce.number({ invalid_type_error: 'Enter a number' }).min(0).max(1e13));
+const int = (min, max) => opt(z.coerce.number({ message: 'Enter a number' }).int().min(min).max(max));
+const amount = opt(z.coerce.number({ message: 'Enter a number' }).min(0).max(1e13));
 const flag = opt(z.boolean());
 const pick = (...values) => opt(z.enum(values));
 const url = (max) => z.string().max(max).refine(isSafeUrl, UNSAFE_URL_MESSAGE);
@@ -51,7 +51,7 @@ const image = z.union([
 ]);
 
 const shape = {
-  title: z.string({ required_error: 'Enter a listing title' }).trim().min(8, 'Title should be at least 8 characters').max(200),
+  title: z.string({ message: 'Enter a listing title' }).trim().min(8, 'Title should be at least 8 characters').max(200),
   description: str(5000),
   purpose: z.enum(PURPOSES),
   property_type: z.enum(PROPERTY_TYPES),
@@ -61,17 +61,17 @@ const shape = {
   possession: pick('ready-to-move', 'under-construction'),
   condition: pick('new', 'excellent', 'good', 'needs-work'),
   availability: pick(...AVAILABILITY),
-  availability_date: opt(z.coerce.date({ invalid_type_error: 'Enter a valid date' })),
+  availability_date: opt(z.coerce.date({ message: 'Enter a valid date' })),
   rera_number: str(80),
-  built_up_area: opt(z.coerce.number({ invalid_type_error: 'Enter the area as a number' }).int().min(1, 'Enter the area')),
+  built_up_area: opt(z.coerce.number({ message: 'Enter the area as a number' }).int().min(1, 'Enter the area')),
   carpet_area: int(0, 1e9),
   area_unit: z.enum(['sqft', 'sqyd', 'acre', 'cent', 'sqm']),
-  price: z.coerce.number({ invalid_type_error: 'Enter the price as a number' }).int().min(1, 'Enter the price'),
+  price: z.coerce.number({ message: 'Enter the price as a number' }).int().min(1, 'Enter the price'),
   price_negotiable: z.coerce.boolean(),
   maintenance: int(0, 1e12),
   address: str(255),
-  locality: z.string({ required_error: 'Enter the locality' }).trim().min(2, 'Enter the locality').max(120),
-  city: z.string({ required_error: 'Enter the city' }).trim().min(2, 'Enter the city').max(80),
+  locality: z.string({ message: 'Enter the locality' }).trim().min(2, 'Enter the locality').max(120),
+  city: z.string({ message: 'Enter the city' }).trim().min(2, 'Enter the city').max(80),
   state: str(80), pincode: str(10),
   latitude: opt(z.coerce.number().min(-90).max(90)),
   longitude: opt(z.coerce.number().min(-180).max(180)),

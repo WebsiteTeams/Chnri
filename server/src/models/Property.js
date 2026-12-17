@@ -11,6 +11,8 @@ const propertyImageSchema = new mongoose.Schema(
 
 const propertySchema = new mongoose.Schema(
   {
+    // set by an administrator: enquiries on it go to RNI's telecallers (services/telecalling)
+    rniManaged: { type: Boolean, default: false, select: false },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     title: { type: String, required: true, trim: true, maxlength: 200 },
     slug: { type: String, required: true, unique: true, trim: true, maxlength: 240 },
@@ -95,6 +97,10 @@ propertySchema.index({ price: 1, status: 1 });
 propertySchema.index({ status: 1 });
 propertySchema.index({ locality: 1 });
 propertySchema.index({ isFeatured: -1, createdAt: -1 });
+// The public listing page: status = 'active' sorted featured-first, newest-first. Without the status
+// prefix the database read every active listing and sorted them in memory (about 107 ms at 30,000
+// listings, growing with the catalogue); with it the first page is read straight off the index.
+propertySchema.index({ status: 1, isFeatured: -1, createdAt: -1, _id: 1 });
 propertySchema.index({ user: 1, submissionKey: 1 }, { unique: true, partialFilterExpression: { submissionKey: { $type: 'string' } } });
 propertySchema.index({ 'verification.status': 1, status: 1 });
 

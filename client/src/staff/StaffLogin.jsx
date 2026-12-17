@@ -8,16 +8,23 @@ import { Notice, PageLoader } from '../components/ui.jsx';
 import { Mail, Lock, Eye, EyeOff, Shield, Users, Home, Inbox, ArrowRight } from '../components/Icons.jsx';
 import './staff.css';
 
-const STAFF_ROLES = ['employee', 'admin'];
+const STAFF_ROLES = ['employee', 'admin', 'telecaller'];
 // demo accounts are listed everywhere; set VITE_HIDE_DEMO_LOGINS=true at build time to hide them
 const SHOW_DEMO = import.meta.env.VITE_HIDE_DEMO_LOGINS !== 'true';
 // demo staff accounts of the local seed
 const DEMO_STAFF = [
   { label: 'Employee', email: 'staff@demo.com', note: 'owners, agents, builders and service providers assigned' },
   { label: 'Admin', email: 'admin@demo.com', note: 'opens the admin dashboard' },
+  { label: 'Telecaller', email: 'telecaller1@demo.com', note: 'Priya Sharma: opens the telecalling workspace' },
+  { label: 'Telecaller', email: 'telecaller2@demo.com', note: 'Karthik Raja' },
+  { label: 'Telecaller', email: 'telecaller3@demo.com', note: 'Meena Iyer' },
 ];
 // Where each kind of staff account works from.
-const homeFor = (user) => (user.role === 'admin' ? '/dashboard/admin' : user.must_change_password ? '/staff/profile?first=1' : '/staff');
+const homeFor = (user) => {
+  if (user.role === 'admin') return '/dashboard/admin';
+  if (user.role === 'telecaller') return user.must_change_password ? '/dashboard/profile' : '/dashboard/telecalling';
+  return user.must_change_password ? '/staff/profile?first=1' : '/staff';
+};
 
 /**
  * /staff/login — the sign-in for RNI staff only. Same authentication as the
@@ -122,7 +129,7 @@ export default function StaffLogin() {
           {SHOW_DEMO && (
             <div className="demo-box">
               <b>Demo staff accounts</b>
-              <p className="tiny muted">Password for both: <code>Test@123</code>. Click one to fill the form.</p>
+              <p className="tiny muted">Password for all: <code>Test@123</code>. Click one to fill the form.</p>
               {DEMO_STAFF.map((a) => {
                 const on = form.email === a.email;
                 return (

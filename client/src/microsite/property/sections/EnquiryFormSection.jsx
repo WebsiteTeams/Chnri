@@ -41,10 +41,10 @@ export default function EnquiryFormSection({ anchorId = 'ms-enquiry', property: 
         <Reveal delay={0.1}>
           <div className="ms-form-card">
             {p.entity_type === 'project'
-              ? <EnquiryForm projectId={p.id} contactPhone={p.owner_phone} title="" compact />
+              ? <EnquiryForm projectId={p.id} contactPhone={p.owner_phone} title="" compact channel="microsite" />
               : ['sold', 'rented', 'inactive'].includes(p.status)
                 ? <p className="ms-muted">This listing is no longer taking enquiries.</p>
-                : <EnquiryForm propertyId={p.id} contactPhone={p.owner_phone} title="" compact />}
+                : <EnquiryForm propertyId={p.id} contactPhone={p.owner_phone} title="" compact channel="microsite" />}
           </div>
         </Reveal>
       </div>

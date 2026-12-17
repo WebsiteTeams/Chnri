@@ -97,12 +97,14 @@ async function searchListings(q, { skip = 0, limit = 12 } = {}) {
   const sort = SORTS[q.sort] || DEFAULT_SORT;
   const populate = { path: 'user', select: 'name role companyName avatarUrl isVerified' };
   const computed = 'area_sqft' in sort ? { area_sqft: AREA_SQFT } : ('relevance' in sort ? { relevance: relevance(q.q) } : null);
-  const rows = computed
-    ? await Property.populate(
-      await Property.aggregate([{ $match: filter }, { $addFields: computed }, { $sort: { ...sort, _id: 1 } }, { $skip: skip }, { $limit: limit }]),
-      populate)
-    : await Property.find(filter).populate(populate).sort({ ...sort, _id: 1 }).skip(skip).limit(limit).lean();
-  const total = await Property.countDocuments(filter);
+  // the page and the total do not depend on each other, so they are read together
+  const [rows, total] = await Promise.all([
+    computed
+      ? Property.aggregate([{ $match: filter }, { $addFields: computed }, { $sort: { ...sort, _id: 1 } }, { $skip: skip }, { $limit: limit }])
+        .then((found) => Property.populate(found, populate))
+      : Property.find(filter).populate(populate).sort({ ...sort, _id: 1 }).skip(skip).limit(limit).lean(),
+    Property.countDocuments(filter),
+  ]);
   return { rows, total };
 }
 

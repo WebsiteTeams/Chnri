@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { primaryClientOrigin } = require('../config/origins');
 const { z } = require('zod');
 const mongoose = require('mongoose');
 const Property = require('../models/Property');
@@ -18,7 +19,8 @@ const LeadDocument = require('../models/LeadDocument');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { asyncHandler, nn, HttpError, objectId } = require('../utils/helpers');
 const leadNotes = require('../services/leadNotes');
-const { enquirableProperty, openLead } = require('../services/enquiry');
+const { enquirableProperty, openLead, requireConsent, consentField } = require('../services/enquiry');
+const { leadSubmission, contactReveal } = require('../middleware/rateLimits');
 const visitTime = require('../services/visitTime');
 const flows = require('../services/flows');
 const leadEngine = require('../services/leadEngine');
@@ -31,8 +33,9 @@ router.get('/flows/:name', asyncHandler(async (req, res) => {
   res.json({ data: flow });
 }));
 
-router.post('/qualify', optionalAuth, asyncHandler(async (req, res) => {
+router.post('/qualify', leadSubmission, optionalAuth, asyncHandler(async (req, res) => {
   const d = z.object({
+    consent: consentField(),
     name: z.string().min(2, 'Enter your name').max(120),
     phone: z.string().regex(/^[0-9]{10}$/, 'Enter a valid 10 digit mobile number'),
     email: z.string().email().optional().or(z.literal('')),
@@ -47,6 +50,7 @@ router.post('/qualify', optionalAuth, asyncHandler(async (req, res) => {
     finance: z.enum(['loan', 'self', 'not-sure']).optional(),
     message: z.string().max(1000).optional().or(z.literal('')),
   }).parse(req.body);
+  requireConsent(d);
 
   let receiver_id = null;
   let source = 'contact';
@@ -85,7 +89,8 @@ router.post('/qualify', optionalAuth, asyncHandler(async (req, res) => {
     budgetMax: nn(d.budget_max),
     timeline: d.timeline,
     finance: d.finance,
-  });
+    ...(d.consent ? { consentAt: new Date() } : {}),
+  }, { channel: 'chatbot' });
   if (!created) {
     // keep what they told us this time on the lead they already have
     const latest = Object.fromEntries(Object.entries({
@@ -104,7 +109,7 @@ router.post('/qualify', optionalAuth, asyncHandler(async (req, res) => {
     user_id: receiver_id, kind: 'system',
     title: 'New enquiry on your listing',
     body: `${d.name} (${d.phone}) is interested — tap to follow up.`,
-    link: '/dashboard/leads', property: d.property_id ? new mongoose.Types.ObjectId(d.property_id) : null,
+    link: '/dashboard/leads', property_id: d.property_id || null,
   });
 
   const leadRow = await Lead.findById(lead._id).lean();
@@ -128,7 +133,7 @@ router.get('/visit-times', asyncHandler(async (req, res) => {
   res.json({ data: { date, times: visitTime.timesFor(date), open: '09:00', close: '18:00' } });
 }));
 
-router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
+router.post('/visit', leadSubmission, optionalAuth, asyncHandler(async (req, res) => {
   const d = z.object({
     property_id: objectId('Invalid property'),
     name: z.string().min(2).max(120),
@@ -139,7 +144,9 @@ router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
     visit_time: z.string().regex(/^\d{2}:\d{2}$/, 'Pick a time').optional(),
     slot: z.enum(['morning', 'afternoon', 'evening']).optional(),
     notes: z.string().max(500).optional().or(z.literal('')),
+    consent: consentField(),
   }).refine((v) => v.visit_time || v.slot, { message: 'Pick a time', path: ['visit_time'] }).parse(req.body);
+  requireConsent(d);
   if (d.visit_time) {
     const problem = visitTime.timeProblem(d.visit_on, d.visit_time);
     if (problem) throw new HttpError(422, problem);
@@ -166,7 +173,8 @@ router.post('/visit', optionalAuth, asyncHandler(async (req, res) => {
     message: visitNote,
     source: 'property',
     status: 'visit-scheduled',
-  });
+    ...(d.consent ? { consentAt: new Date() } : {}),
+  }, { channel: 'chatbot' });
   if (!leadCreated) {
     // they already had an open enquiry here: the visit moves that lead forward
     await leadNotes.addNote(leadRow._id, { text: visitNote, statusAfter: 'visit-scheduled' });
@@ -456,7 +464,7 @@ router.put('/documents/lead/:id', requireAuth, asyncHandler(async (req, res) => 
   res.json({ data: { doc_key: d.doc_key, status: d.status } });
 }));
 
-router.get('/contact/property/:id', asyncHandler(async (req, res) => {
+router.get('/contact/property/:id', contactReveal, asyncHandler(async (req, res) => {
   // the same rule as the enquiry form: unapproved → 404, closed → 409
   await enquirableProperty(req.params.id);
   const p = await Property.findById(req.params.id)
@@ -467,7 +475,7 @@ router.get('/contact/property/:id', asyncHandler(async (req, res) => {
     throw new HttpError(409, 'Contact details are not available for this listing');
   }
 
-  const url = `${process.env.CLIENT_URL || ''}/property/${p.slug || p._id}`;
+  const url = `${primaryClientOrigin()}/property/${p.slug || p._id}`;
   const enquiry = `Hi ${p.user.name}, I saw "${p.title}" (${notify.money(p.price)}) `
     + `in ${p.locality}, ${p.city} on RNI Realestate. Is it still available?\n${url}`;
   const visitAsk = `Hi ${p.user.name}, I'd like to arrange a site visit for "${p.title}" in ${p.locality}. `
@@ -531,11 +539,12 @@ router.post('/message', requireAuth, asyncHandler(async (req, res) => {
 
   const id = await notify.queueMessage({
     channel: d.channel, to, subject: nn(d.subject), body: d.body,
-    template: 'manual', lead_id: lead._id, property_id: lead.property, created_by: req.user._id,
+    template: 'manual', lead_id: lead._id, property_id: lead.property, created_by: req.user._id, priority: 10,
   });
   await Lead.findByIdAndUpdate(lead._id, { $inc: { followupCount: 1 }, lastFollowupAt: new Date() });
 
-  const result = await notify.flushOutbox(5);
+  // send THIS message now, whatever is queued ahead of it; a background run cannot send it twice
+  const result = (await notify.dispatchOne(id)) || { sent: 0, skipped: 0, failed: 0, retry: 0 };
   const row = await Outbox.findById(id).lean();
 
   res.status(201).json({
@@ -547,6 +556,13 @@ router.post('/message', requireAuth, asyncHandler(async (req, res) => {
       delivery: result,
     },
   });
+}));
+
+/** Admin: send what is waiting, in controlled batches. `limit` per call (1-500); call again while `remaining` > 0. */
+router.post('/outbox/flush', requireAuth, asyncHandler(async (req, res) => {
+  if (req.user.role !== 'admin') throw new HttpError(403, 'Only admin accounts can do this');
+  const { limit } = z.object({ limit: z.coerce.number().int().min(1).max(500).optional() }).parse(req.body || {});
+  res.json({ data: await notify.flushOutbox(limit) });
 }));
 
 router.get('/outbox', requireAuth, asyncHandler(async (req, res) => {

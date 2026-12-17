@@ -225,7 +225,7 @@ router.post('/:id/documents', SUBMITTERS, uploadLimit, upload.single('file'), as
   const l = await owned(req);
   const rule = editRule(l);
   if (!req.file) throw new HttpError(400, 'No file uploaded');
-  const { kind } = z.object({ kind: z.enum(DOC_KINDS, { errorMap: () => ({ message: 'Choose what kind of document this is' }) }) }).parse(req.body);
+  const { kind } = z.object({ kind: z.enum(DOC_KINDS, { message: 'Choose what kind of document this is' }) }).parse(req.body);
   if (!EXT.test(req.file.originalname || '')) throw new HttpError(400, 'Upload a PDF, JPG, PNG or WEBP file');
   // stored and served as what the bytes really are, whatever the browser called it
   const mime = assertSignature(req.file.buffer, req.file.mimetype, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);

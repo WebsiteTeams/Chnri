@@ -307,6 +307,7 @@ router.put('/users/:id/status', asyncHandler(async (req, res) => {
   const target = await User.findById(req.params.id).select('role status').lean();
   if (!target) throw new HttpError(404, 'User not found');
   assertManages(req, target);
+  if (target.role === 'telecaller') throw new HttpError(409, 'Manage telecallers from the Telecalling team page.');
   await User.findByIdAndUpdate(req.params.id, { status });
   await writeAudit(req, { targetUser: req.params.id, action: 'user_status', previousStatus: target.status, newStatus: status });
   res.json({ message: status === 'suspended' ? 'User suspended' : 'User reactivated' });

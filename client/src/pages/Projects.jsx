@@ -51,12 +51,12 @@ export default function Projects() {
                 <input className="input" placeholder="Search project or locality…"
                        value={q} onChange={(e) => setQ(e.target.value)} />
               </div>
-              <select className="select" style={{ width: 170 }} value={get('city')}
+              <select className="select" style={{ width: 170 }} aria-label="City" value={get('city')}
                       onChange={(e) => setParam({ city: e.target.value })}>
                 <option value="">All cities</option>
                 {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
-              <select className="select" style={{ width: 170 }} value={get('type')}
+              <select className="select" style={{ width: 170 }} aria-label="Project type" value={get('type')}
                       onChange={(e) => setParam({ type: e.target.value })}>
                 <option value="">All types</option>
                 {TYPES.map((t) => <option key={t} value={t}>{titleCase(t)}</option>)}

@@ -7,7 +7,7 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, trim: true, lowercase: true, maxlength: 160 },
     phone: { type: String, required: true, trim: true, maxlength: 20 },
     passwordHash: { type: String, required: true, select: false },
-    role: { type: String, enum: ['owner', 'buyer', 'agent', 'builder', 'service', 'admin', 'employee'], default: 'owner' },
+    role: { type: String, enum: ['owner', 'buyer', 'agent', 'builder', 'service', 'admin', 'employee', 'telecaller'], default: 'owner' },
     companyName: { type: String, trim: true, maxlength: 160 },
     reraId: { type: String, trim: true, maxlength: 60 },
     serviceCategory: { type: String, trim: true, maxlength: 80 },

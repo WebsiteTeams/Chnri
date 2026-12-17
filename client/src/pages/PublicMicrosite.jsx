@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import api, { errMsg } from '../api/client.js';
 import { Notice, PageLoader } from '../components/ui.jsx';
+import { useSeo } from '../service-site/useSeo.js';
+import * as SEO from '../seo/seo.js';
 import PropertyBot from '../components/PropertyBot.jsx';
 import ProjectBot from '../components/ProjectBot.jsx';
 import MicrositeRenderer from '../microsite/property/MicrositeRenderer.jsx';
@@ -32,6 +34,13 @@ export default function PublicMicrosite() {
       .catch((e) => live && setError(errMsg(e, 'This microsite is not available')));
     return () => { live = false; };
   }, [slug, preview]);
+
+  // a draft preview, or a microsite that is not available, is kept out of search results
+  useSeo(
+    error ? { ...SEO.NOT_FOUND, title: `Page not found | ${SEO.SITE_NAME}` }
+      : state ? SEO.microsite({ slug: state.microsite?.slug || slug, title: state.property?.title || state.property?.name, property: state.property }) : null,
+    { noindex: !!error || preview }
+  );
 
   if (error) {
     return (

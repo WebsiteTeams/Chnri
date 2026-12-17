@@ -198,8 +198,8 @@ export default function Profile() {
           </h3>
           <p className="muted">
             {user.role === 'admin'
-              ? 'Staff passwords need at least 10 characters with upper and lower case, a number and a symbol.'
-              : 'Use at least 6 characters with a mix of letters and numbers.'}
+              ? 'Staff passwords need at least 12 characters with upper and lower case, a number and a symbol.'
+              : 'Use at least 12 characters that are not a common password or part of your name, email or phone number.'}
           </p>
 
           {pwError && <div className="mb-2"><Notice type="err">{pwError}</Notice></div>}
@@ -211,11 +211,11 @@ export default function Profile() {
             </Field>
             <Field label="New password" required>
               <input className="input" type="password" value={pw.new_password}
-                     onChange={setP('new_password')} minLength={6} required autoComplete="new-password" />
+                     onChange={setP('new_password')} minLength={12} required autoComplete="new-password" />
             </Field>
             <Field label="Confirm new password" required>
               <input className="input" type="password" value={pw.confirm}
-                     onChange={setP('confirm')} minLength={6} required autoComplete="new-password" />
+                     onChange={setP('confirm')} minLength={12} required autoComplete="new-password" />
             </Field>
           </div>
 

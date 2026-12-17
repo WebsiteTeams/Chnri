@@ -62,7 +62,7 @@ const state = async (p) => (await Project.findById(p._id).lean()).verificationSt
 describe('site visits and feedback', () => {
   let property; let visit; let lead;
   const book = (token, extra = {}) => api('POST', '/bots/visit', {
-    token, body: { property_id: String(property._id), name: 'Visiting Buyer', phone: '7300000001', visit_on: '2099-03-14', slot: 'morning', ...extra },
+    token, body: { consent: true, property_id: String(property._id), name: 'Visiting Buyer', phone: '7300000001', visit_on: '2099-03-14', slot: 'morning', ...extra },
   });
   const move = (id, status, token = t.owner) => api('PATCH', `/bots/visits/${id}`, { token, body: { status } });
   const feedback = (id, token, body = { rating: 4, interested: 'no', concerns: 'Parking' }) => api('POST', `/bots/visits/${id}/feedback`, { token, body });

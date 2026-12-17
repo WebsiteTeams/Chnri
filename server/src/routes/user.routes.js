@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { publicProfile } = require('../middleware/rateLimits');
 const User = require('../models/User');
 const Property = require('../models/Property');
 const Project = require('../models/Project');
@@ -71,7 +72,7 @@ router.get('/', asyncHandler(async (req, res) => {
   });
 }));
 
-router.get('/:id', asyncHandler(async (req, res) => {
+router.get('/:id', publicProfile, asyncHandler(async (req, res) => {
   const id = req.params.id;
   if (!/^[0-9a-fA-F]{24}$/.test(id)) throw new HttpError(404, 'Profile not found');
   const user = await User.findById(id)

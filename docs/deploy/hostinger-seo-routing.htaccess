@@ -1,0 +1,35 @@
+# RNI Real Estates - search-engine routing and real 404s for the Hostinger site.
+#
+# MERGE BY HAND into the existing .htaccess of www.rnirealestate.com. Do not replace that file,
+# and keep a copy of it first. Not tested on the live host: try it on a staging folder.
+# Needs the build's index.html AND 404.html (the build now writes both) in the web root.
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# 1. sitemap.xml is built by the API from the live listings.
+#    Option A (needs mod_proxy; some shared plans do not allow it):
+#      RewriteRule ^sitemap\.xml$ https://nri-0iyj.onrender.com/api/seo/sitemap.xml [P,L]
+#    Option B (works everywhere): create a real file from the API every night.
+#      cron:  curl -fsS https://nri-0iyj.onrender.com/api/seo/sitemap.xml -o /home/USER/public_html/sitemap.xml
+#    With a real file in place no rule is needed; the next line lets it through.
+RewriteRule ^sitemap\.xml$ - [L]
+RewriteRule ^robots\.txt$ - [L]
+
+# 2. Real files and folders are served as they are (images, JS, CSS).
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# 3. Addresses the app owns: serve the app. KEEP THIS LIST IN STEP WITH client/src/App.jsx
+#    (client/test/seo.test.js checks the same list for Vercel).
+RewriteRule ^(about|account|agents|bank-auction-properties|builders|contact|dashboard|embed|forgot-password|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)(/.*)?$ /index.html [L]
+RewriteRule ^$ /index.html [L]
+
+# 4. Anything else is a real 404. Its page is the app (404.html), which shows the "not found" screen.
+</IfModule>
+ErrorDocument 404 /404.html
+
+# Sections 1-4 do NOT make an unknown listing (/property/no-such-slug) a 404: that address is valid
+# for the app, which learns it does not exist from the API and shows "not found" with a noindex tag.
+# Only a server-side check could return 404 for those.

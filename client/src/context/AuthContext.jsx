@@ -36,6 +36,9 @@ export function AuthProvider({ children }) {
   }, [persist]);
 
   const logout = useCallback(() => {
+    // ends the session on the server too, so a copied token stops working
+    const token = localStorage.getItem(TOKEN_KEY);
+    if (token) api.post('/auth/logout', null, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   }, []);

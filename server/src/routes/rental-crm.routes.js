@@ -449,7 +449,7 @@ router.get('/organizations/:orgId/tenants/:tenantId/documents', documents, async
 
 router.post('/organizations/:orgId/tenants/:tenantId/documents', documents, upload.single('file'), asyncHandler(async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Choose a file to upload');
-  const { type } = z.object({ type: z.enum(c.DOCUMENT_TYPES, { errorMap: () => ({ message: 'Choose the type of document' }) }) }).parse(req.body);
+  const { type } = z.object({ type: z.enum(c.DOCUMENT_TYPES, { message: 'Choose the type of document' }) }).parse(req.body);
   const mimeType = assertSignature(req.file.buffer, req.file.mimetype);
   if ((await TenantDocument.countDocuments({ tenant: req.tenant._id })) >= MAX_DOCUMENTS) throw new HttpError(409, 'This tenant already has the maximum number of documents');
   const sealed = await saveDocument(req.file.buffer);

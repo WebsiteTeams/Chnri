@@ -16,10 +16,17 @@ process.env.MONGODB_URI = MONGO;
 process.env.MONGODB_DB = DB_NAME;
 process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.CLIENT_URL = 'http://localhost:5173';
+// The abuse limits are far above what any test sends; the rate-limit tests lower them on purpose.
+for (const name of ['LEAD_IP', 'LEAD_PHONE', 'CONTACT', 'PROFILE', 'REGISTER', 'PASSWORD', 'RECOVERY_IP', 'RECOVERY_ID', 'RESET']) process.env[`RL_${name}_MAX`] = '100000';
 process.env.UPLOAD_MAX_FILES_PER_HOUR = '3';
 process.env.DOCUMENT_ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex');
 delete process.env.TEMP_PASSWORD_HOURS;
 delete process.env.RENDER;
+// Always set, so a real key in server/.env is never loaded by a test. The tests
+// that place calls point these at a local stand-in.
+process.env.SUPERFONE_API_KEY = '';
+process.env.SUPERFONE_BASE_URL = 'http://127.0.0.1:9';
+process.env.SUPERFONE_WEBHOOK_SECRET = '';
 for (const k of Object.keys(process.env)) if (k.startsWith('LOGIN_') || k === 'TRUST_PROXY') delete process.env[k]; // tests run on the documented defaults
 
 const mongoose = require('mongoose');
@@ -30,7 +37,7 @@ const Property = require('../src/models/Property');
 const Lead = require('../src/models/Lead');
 const LoginThrottle = require('../src/models/LoginThrottle');
 
-const PASSWORD = 'Test@12345';
+const PASSWORD = 'Orchid&Lantern77';
 const UPLOAD_DIR = path.join(__dirname, '..', 'uploads');
 let server;
 let base;

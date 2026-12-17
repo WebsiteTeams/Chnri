@@ -36,6 +36,7 @@ const FLOWS = {
     title: 'Tell us what you need',
     intro: "A few quick questions so the right person calls you with the right options. Takes about 30 seconds.",
     submitLabel: 'Send my requirement',
+    consent: 'I agree to be contacted about this enquiry by the advertiser and RNI Realestate.',
     steps: [
       {
         key: 'pref_purpose', type: 'choice', question: 'What are you looking to do?',
@@ -97,6 +98,7 @@ const FLOWS = {
     title: 'Book a site visit',
     intro: 'Pick a day and time that suits you. The advertiser confirms within a few hours.',
     submitLabel: 'Request visit',
+    consent: 'I agree to be contacted about this visit by the advertiser and RNI Realestate.',
     steps: [
       { key: 'visit_on', type: 'choice', question: 'Which day works for you?', options: visitDates },
       {

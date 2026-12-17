@@ -10,8 +10,8 @@ const blank = (v) => (v === '' || v === null ? null : v);
 /** Optional field that a person can also clear by sending '' or null. */
 const opt = (schema) => z.preprocess(blank, schema.nullable()).optional();
 const str = (max) => opt(z.string().trim().max(max));
-const num = (min = 0, max = 1e13) => opt(z.coerce.number({ invalid_type_error: 'Enter a number' }).min(min).max(max));
-const int = (min, max) => opt(z.coerce.number({ invalid_type_error: 'Enter a number' }).int().min(min).max(max));
+const num = (min = 0, max = 1e13) => opt(z.coerce.number({ message: 'Enter a number' }).min(min).max(max));
+const int = (min, max) => opt(z.coerce.number({ message: 'Enter a number' }).int().min(min).max(max));
 const day = opt(z.string().regex(/^\d{4}-\d{2}-\d{2}/, 'Use a date such as 2026-12-31').transform((s) => new Date(`${s.slice(0, 10)}T00:00:00.000Z`)).refine((d) => !Number.isNaN(d.getTime()), 'Not a real date'));
 const time = opt(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time such as 11:00'));
 const mobile = opt(z.string().regex(/^[0-9]{10}$/, 'Enter a valid 10 digit mobile number'));

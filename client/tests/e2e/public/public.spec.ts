@@ -377,7 +377,7 @@ for (const [i, role] of (['owner', 'buyer', 'agent', 'builder', 'service'] as co
       await field(page, /^Password/).fill('abc');
       await field(page, /Confirm password/).fill('different');
       await page.getByRole('button', { name: /Continue|Create|Register|Next/i }).first().click();
-      await expect(page.getByText(/at least 6|Minimum 6|do not match|don't match|match/i).first()).toBeVisible();
+      await expect(page.getByText(/at least 12|at least 6|Minimum 6|do not match|don't match|match/i).first()).toBeVisible();
       expect(pathOf(page)).toBe(`/register/${role}`);
     });
 }
@@ -385,7 +385,7 @@ for (const [i, role] of (['owner', 'buyer', 'agent', 'builder', 'service'] as co
 scenario({ ...pub, id: 'PUB-REG-06', feature: 'Registration', title: 'Duplicate registration is refused', expected: 'Registering an existing email or mobile gives 409 and creates no second account', severity: 'High', url: '/api/auth/register' },
   async () => {
     const api = await anonymous();
-    const body = { name: 'QA Duplicate', email: 'owner@demo.com', phone: '9000000099', password: 'Test@123', role: 'buyer' };
+    const body = { name: 'QA Duplicate', email: 'owner@demo.com', phone: '9000000099', password: 'Orchid&Lantern77', role: 'buyer' };
     expect((await api.post('/auth/register', body)).status()).toBe(409);
     expect((await api.post('/auth/register', { ...body, email: 'qa.dup.new@qa.test', phone: '9840012345' })).status()).toBe(409);
   });

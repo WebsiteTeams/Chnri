@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const { primaryClientOrigin } = require('../config/origins');
 const ServiceOffering = require('../models/ServiceOffering');
 const User = require('../models/User');
 const Lead = require('../models/Lead');
@@ -101,7 +102,7 @@ async function relatedTo(service) {
 }
 
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clientOrigin = () => (process.env.CLIENT_URL || 'https://nri-nine.vercel.app').split(',')[0].trim().replace(/\/$/, '');
+const clientOrigin = () => primaryClientOrigin() || '/';
 
 // Link-preview crawlers do not run the app, so they get the listing's own tags.
 // Everyone else is sent straight to the microsite.

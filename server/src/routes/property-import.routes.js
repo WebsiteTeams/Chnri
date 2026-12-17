@@ -141,8 +141,8 @@ router.get('/:id/errors', lister, load, (req, res) => {
 
 router.post('/:id/confirm', lister, load, asyncHandler(async (req, res) => {
   z.object({
-    confirm: z.literal(true, { errorMap: () => ({ message: 'Confirm the import to continue' }) }),
-    declared: z.literal(true, { errorMap: () => ({ message: 'Confirm that you own these properties or are authorised to list them' }) }),
+    confirm: z.literal(true, { message: 'Confirm the import to continue' }),
+    declared: z.literal(true, { message: 'Confirm that you own these properties or are authorised to list them' }),
   }).parse(req.body);
   const b = req.batch;
   if (!b.payload) {

@@ -137,8 +137,9 @@ describe('CORS', () => {
     const ok = await api('GET', '/properties', { headers: { Origin: 'http://localhost:5173' } });
     assert.equal(ok.status, 200);
     assert.equal(ok.headers.get('access-control-allow-origin'), 'http://localhost:5173');
-    const prod = await api('GET', '/properties', { headers: { Origin: 'https://nri-nine.vercel.app' } });
-    assert.equal(prod.status, 200);
+    // the old Vercel address is no longer built in: only CLIENT_URL / CORS_ALLOWED_ORIGINS are trusted
+    const old = await api('GET', '/properties', { headers: { Origin: 'https://nri-nine.vercel.app' } });
+    assert.equal(old.status, 403);
     assert.equal((await api('GET', '/properties')).status, 200);
   });
 });
@@ -191,7 +192,7 @@ describe('project visibility', () => {
   });
 
   test('an enquiry on an unverified project is refused', async () => {
-    const r = await api('POST', '/leads', { body: { name: 'Curious Buyer', phone: '7222222201', project_id: String(project._id) } });
+    const r = await api('POST', '/leads', { body: { consent: true, name: 'Curious Buyer', phone: '7222222201', project_id: String(project._id) } });
     assert.equal(r.status, 404);
     assert.equal(await Lead.countDocuments({ phone: '7222222201' }), 0);
   });
@@ -209,7 +210,7 @@ describe('project visibility', () => {
     assert.ok((await api('GET', '/projects?limit=60')).json.data.some((p) => p.name === project.name));
     assert.equal((await api('GET', `/users/${u.builder._id}`)).json.data.projects.length, 1);
     assert.equal((await api('GET', '/stats/public')).json.data.projects, 1);
-    assert.equal((await api('POST', '/leads', { body: { name: 'Curious Buyer', phone: '7222222202', project_id: String(project._id) } })).status, 201);
+    assert.equal((await api('POST', '/leads', { body: { consent: true, name: 'Curious Buyer', phone: '7222222202', project_id: String(project._id) } })).status, 201);
     assert.equal((await Project.findById(project._id).lean()).views, 1, 'public views are counted');
   });
 
@@ -280,9 +281,9 @@ describe('enquiries follow the listing status', () => {
       const p = await h.makeProperty(u.owner, { status });
       const id = String(p._id);
       n += 1;
-      const form = await api('POST', '/leads', { body: { name: 'Status Tester', phone: `73000000${10 + n}`, property_id: id } });
-      const qualify = await api('POST', '/bots/qualify', { body: { name: 'Status Tester', phone: `73000001${10 + n}`, property_id: id } });
-      const visit = await api('POST', '/bots/visit', { body: { name: 'Status Tester', phone: `73000002${10 + n}`, property_id: id, visit_on: '2099-01-01', slot: 'morning' } });
+      const form = await api('POST', '/leads', { body: { consent: true, name: 'Status Tester', phone: `73000000${10 + n}`, property_id: id } });
+      const qualify = await api('POST', '/bots/qualify', { body: { consent: true, name: 'Status Tester', phone: `73000001${10 + n}`, property_id: id } });
+      const visit = await api('POST', '/bots/visit', { body: { consent: true, name: 'Status Tester', phone: `73000002${10 + n}`, property_id: id, visit_on: '2099-01-01', slot: 'morning' } });
       assert.equal(form.status, want, `form on ${status}`);
       assert.equal(qualify.status, want, `qualify on ${status}`);
       assert.equal(visit.status, want, `visit on ${status}`);
@@ -292,9 +293,9 @@ describe('enquiries follow the listing status', () => {
 
   test('marking a listing sold stops new enquiries at once; nothing internal is exposed', async () => {
     const p = await h.makeProperty(u.owner);
-    assert.equal((await api('POST', '/leads', { body: { name: 'Early Bird', phone: '7300000301', property_id: String(p._id) } })).status, 201);
+    assert.equal((await api('POST', '/leads', { body: { consent: true, name: 'Early Bird', phone: '7300000301', property_id: String(p._id) } })).status, 201);
     assert.equal((await api('PUT', `/properties/${p._id}`, { token: t.owner, body: { status: 'sold' } })).status, 200);
-    const late = await api('POST', '/leads', { body: { name: 'Late Comer', phone: '7300000302', property_id: String(p._id) } });
+    const late = await api('POST', '/leads', { body: { consent: true, name: 'Late Comer', phone: '7300000302', property_id: String(p._id) } });
     assert.equal(late.status, 409);
     assert.match(late.json.message, /no longer available/);
     assert.equal((await api('GET', `/properties/${p.slug}`)).json.data.status, 'sold', 'the page itself stays reachable');
@@ -333,7 +334,7 @@ describe('re-review of a published listing', () => {
       assert.equal(r.json.data.status, 'pending');
       assert.equal((await api('GET', `/properties/${listing.slug}`)).status, 404);
       assert.equal((await api('GET', `/properties/${listing.slug}`, { token: t.owner })).status, 200, 'the owner still sees it');
-      assert.equal((await api('POST', '/leads', { body: { name: 'Buyer', phone: '7300000401', property_id: String(listing._id) } })).status, 404);
+      assert.equal((await api('POST', '/leads', { body: { consent: true, name: 'Buyer', phone: '7300000401', property_id: String(listing._id) } })).status, 404);
     });
   }
 
@@ -499,7 +500,7 @@ describe('duplicate enquiries', () => {
 
   test('25 simultaneous identical submissions create exactly one lead', async () => {
     const p = await h.makeProperty(u.owner);
-    const body = { name: 'Double Clicker', phone: '7400000010', property_id: String(p._id), message: 'Is it available?' };
+    const body = { consent: true, name: 'Double Clicker', phone: '7400000010', property_id: String(p._id), message: 'Is it available?' };
     const results = await Promise.all(Array.from({ length: 25 }, () => api('POST', '/leads', { body })));
     assert.ok(results.every((r) => r.status === 200 || r.status === 201), results.map((r) => r.status).join(','));
     assert.equal(results.filter((r) => r.status === 201).length, 1, 'one "created" answer');
@@ -512,8 +513,8 @@ describe('duplicate enquiries', () => {
     const id = String(p._id);
     const calls = [];
     for (let i = 0; i < 6; i++) {
-      calls.push(api('POST', '/leads', { body: { name: 'Mixed', phone: '7400000020', property_id: id } }));
-      calls.push(api('POST', '/bots/qualify', { body: { name: 'Mixed', phone: '7400000020', property_id: id, timeline: 'immediate' } }));
+      calls.push(api('POST', '/leads', { body: { consent: true, name: 'Mixed', phone: '7400000020', property_id: id } }));
+      calls.push(api('POST', '/bots/qualify', { body: { consent: true, name: 'Mixed', phone: '7400000020', property_id: id, timeline: 'immediate' } }));
     }
     await Promise.all(calls);
     assert.equal((await onListing(p, '7400000020')).length, 1);
@@ -522,15 +523,15 @@ describe('duplicate enquiries', () => {
   test('a repeat within 24 hours updates the open lead and keeps the message', async () => {
     const p = await h.makeProperty(u.owner);
     const id = String(p._id);
-    assert.equal((await api('POST', '/leads', { body: { name: 'Returning', phone: '7400000030', property_id: id, message: 'First question' } })).status, 201);
-    const again = await api('POST', '/leads', { body: { name: 'Returning', phone: '7400000030', property_id: id, message: 'Second question, same day' } });
+    assert.equal((await api('POST', '/leads', { body: { consent: true, name: 'Returning', phone: '7400000030', property_id: id, message: 'First question' } })).status, 201);
+    const again = await api('POST', '/leads', { body: { consent: true, name: 'Returning', phone: '7400000030', property_id: id, message: 'Second question, same day' } });
     assert.equal(again.status, 200);
     assert.match(again.json.message, /Thank you/);
     const leads = await onListing(p, '7400000030');
     assert.equal(leads.length, 1);
     assert.equal(leads[0].message, 'First question');
     assert.ok(leads[0].notes.some((n) => n.text === 'Enquired again: Second question, same day'));
-    const visit = await api('POST', '/bots/visit', { body: { name: 'Returning', phone: '7400000030', property_id: id, visit_on: '2099-02-02', slot: 'evening' } });
+    const visit = await api('POST', '/bots/visit', { body: { consent: true, name: 'Returning', phone: '7400000030', property_id: id, visit_on: '2099-02-02', slot: 'evening' } });
     assert.equal(visit.status, 201);
     const after = await onListing(p, '7400000030');
     assert.equal(after.length, 1, 'booking a visit moves the same lead forward');
@@ -540,7 +541,7 @@ describe('duplicate enquiries', () => {
   test('a different person, a different listing, a closed lead and a lead older than 24 hours each start a new lead', async () => {
     const p = await h.makeProperty(u.owner); const p2 = await h.makeProperty(u.owner);
     const id = String(p._id);
-    const send = (phone, pid = id) => api('POST', '/leads', { body: { name: 'Someone', phone, property_id: pid } });
+    const send = (phone, pid = id) => api('POST', '/leads', { body: { consent: true, name: 'Someone', phone, property_id: pid } });
     assert.equal((await send('7400000040')).status, 201);
     assert.equal((await send('7400000041')).status, 201, 'different person');
     assert.equal((await send('7400000040', String(p2._id))).status, 201, 'different listing');
@@ -563,7 +564,7 @@ describe('duplicate enquiries', () => {
     const p = await h.makeProperty(u.owner);
     const base = { receiver: u.owner._id, property: p._id, name: 'Earlier Visitor', source: 'property' };
     await Lead.create({ ...base, phone: '7400000060' }); // recent, open, no dedupeKey
-    const body = { name: 'Earlier Visitor', phone: '7400000060', property_id: String(p._id), message: 'Following up' };
+    const body = { consent: true, name: 'Earlier Visitor', phone: '7400000060', property_id: String(p._id), message: 'Following up' };
     const rs = await Promise.all(Array.from({ length: 8 }, () => api('POST', '/leads', { body })));
     assert.ok(rs.every((r) => r.status === 200), rs.map((r) => r.status).join(','));
     assert.equal((await onListing(p, '7400000060')).length, 1);
@@ -572,12 +573,12 @@ describe('duplicate enquiries', () => {
     const old = await Lead.create({ ...base, phone: '7400000061' });
     await Lead.collection.updateOne({ _id: old._id }, { $set: { createdAt: new Date(Date.now() - 30 * 60 * 60 * 1000) } });
     await Lead.create({ ...base, phone: '7400000062', status: 'lost' });
-    assert.equal((await api('POST', '/leads', { body: { ...body, phone: '7400000061' } })).status, 201);
-    assert.equal((await api('POST', '/leads', { body: { ...body, phone: '7400000062' } })).status, 201);
+    assert.equal((await api('POST', '/leads', { body: { consent: true, ...body, phone: '7400000061' } })).status, 201);
+    assert.equal((await api('POST', '/leads', { body: { consent: true, ...body, phone: '7400000062' } })).status, 201);
   });
 
   test('the general contact form is de-duplicated the same way', async () => {
-    const body = { name: 'General', phone: '7400000050', message: 'Hello' };
+    const body = { consent: true, name: 'General', phone: '7400000050', message: 'Hello' };
     const rs = await Promise.all(Array.from({ length: 8 }, () => api('POST', '/leads', { body })));
     assert.equal(rs.filter((r) => r.status === 201).length, 1);
     assert.equal(await Lead.countDocuments({ phone: '7400000050' }), 1);

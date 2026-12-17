@@ -64,7 +64,7 @@ router.get('/:id/documents', guard, asyncHandler(async (req, res) => {
 router.post('/:id/documents', guard, upload.single('file'), asyncHandler(async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Choose a file to upload');
   const d = z.object({
-    type: z.enum(PropertyDocument.DOC_TYPES, { errorMap: () => ({ message: 'Choose the type of document' }) }),
+    type: z.enum(PropertyDocument.DOC_TYPES, { message: 'Choose the type of document' }),
     expires_on: z.coerce.date().optional().or(z.literal('')),
   }).parse(req.body);
   const mimeType = assertSignature(req.file.buffer, req.file.mimetype);

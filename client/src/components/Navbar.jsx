@@ -103,8 +103,8 @@ export default function Navbar() {
                     ) : (
                       <>
                         <Link to="/dashboard"><Dashboard /> Dashboard</Link>
-                        {user.role !== 'employee' && <Link to="/rentals"><Dashboard /> Rental Management</Link>}
-                        <Link to="/dashboard/favorites"><Heart /> Shortlist</Link>
+                        {!['employee', 'telecaller'].includes(user.role) && <Link to="/rentals"><Dashboard /> Rental Management</Link>}
+                        {user.role !== 'telecaller' && <Link to="/dashboard/favorites"><Heart /> Shortlist</Link>}
                         {hasPublicProfile && <Link to={`/profile/${user.id}`}><User /> Public Profile</Link>}
                         <Link to="/dashboard/profile"><Settings /> Account Settings</Link>
                       </>
@@ -160,8 +160,8 @@ export default function Navbar() {
                 ) : (
                   <>
                     <NavLink to="/dashboard">Dashboard</NavLink>
-                    <NavLink to="/dashboard/favorites">Shortlist</NavLink>
-                    {user.role !== 'employee' && <NavLink to="/rentals">Rental Management</NavLink>}
+                    {user.role !== 'telecaller' && <NavLink to="/dashboard/favorites">Shortlist</NavLink>}
+                    {!['employee', 'telecaller'].includes(user.role) && <NavLink to="/rentals">Rental Management</NavLink>}
                   </>
                 )}
                 <button className="btn btn-outline btn-block mt-2" onClick={doLogout}>Log out</button>

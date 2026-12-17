@@ -9,6 +9,9 @@ import { PageLoader } from './components/ui.jsx';
 
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import RouteSeo from './seo/RouteSeo.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
 import Register from './pages/Register.jsx';
 
 const RegisterOwner = lazy(() => import('./pages/RegisterOwner.jsx'));
@@ -71,6 +74,17 @@ const MyEnquiries = lazy(() => import('./pages/MyEnquiries.jsx'));
 
 const AdminOverview = lazy(() => import('./pages/dashboard/admin/AdminOverview.jsx'));
 const AdminEmployees = lazy(() => import('./pages/dashboard/admin/AdminEmployees.jsx'));
+const AdminTelecallingTeam = lazy(() => import('./pages/dashboard/admin/AdminTelecallingTeam.jsx'));
+const AdminTelecallingDashboard = lazy(() => import('./pages/dashboard/admin/AdminTelecallingDashboard.jsx'));
+const AdminTelecallingEmployee = lazy(() => import('./pages/dashboard/admin/AdminTelecallingEmployee.jsx'));
+const TelecallingMyPerformance = lazy(() => import('./pages/dashboard/telecalling/MyPerformance.jsx'));
+const AdminTelecallingQueue = lazy(() => import('./pages/dashboard/admin/AdminTelecallingQueue.jsx'));
+const AdminManagedListings = lazy(() => import('./pages/dashboard/admin/AdminManagedListings.jsx'));
+const TelecallingMyLeads = lazy(() => import('./pages/dashboard/telecalling/MyLeads.jsx'));
+const TelecallingLeadDetail = lazy(() => import('./pages/dashboard/telecalling/LeadDetail.jsx'));
+const TelecallingFollowUps = lazy(() => import('./pages/dashboard/telecalling/FollowUps.jsx'));
+const TelecallingCalls = lazy(() => import('./pages/dashboard/telecalling/Calls.jsx'));
+const TelecallingWorkspace = lazy(() => import('./pages/dashboard/TelecallingWorkspace.jsx'));
 const AdminUsers = lazy(() => import('./pages/dashboard/admin/AdminUsers.jsx'));
 const AdminUserDetail = lazy(() => import('./pages/dashboard/admin/AdminUserDetail.jsx'));
 const AdminProperties = lazy(() => import('./pages/dashboard/admin/AdminProperties.jsx'));
@@ -120,19 +134,23 @@ export default function App() {
   // …and so is an embedded map, which runs inside another website's iframe.
   // A service's page is its provider's own microsite, with its own header and footer.
   // sign-in and registration pages are a focused screen: the header stays, the site footer does not
-  const isAuthPage = pathname === '/login' || pathname === '/register' || pathname.startsWith('/register/');
+  const isAuthPage = pathname === '/login' || pathname === '/register' || pathname.startsWith('/register/')
+    || pathname === '/forgot-password' || pathname === '/reset-password';
   const isMicrosite = pathname === '/property-microsite' || pathname.startsWith('/site/') || pathname.startsWith('/embed/')
     || pathname.startsWith('/service/') || /^\/bank-auction-properties\/[^/]+/.test(pathname);
 
   return (
     <>
       <ScrollToTop />
+      <RouteSeo />
       {!isDashboard && !isMicrosite && <Navbar />}
       <main>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/register" element={<Register />} />
             <Route path="/register/owner" element={<RegisterOwner />} />
             <Route path="/register/buyer" element={<RegisterBuyer />} />
@@ -169,13 +187,13 @@ export default function App() {
                 under the normal site chrome instead (see Navbar's account
                 dropdown, which points buyers here rather than /dashboard/*). */}
             <Route path="/account/shortlist" element={
-              <ProtectedRoute><div className="container section"><Favorites /></div></ProtectedRoute>} />
+              <ProtectedRoute><div className="container section"><h1 className="sr-only">Buyer account</h1><Favorites /></div></ProtectedRoute>} />
             <Route path="/account/settings" element={
-              <ProtectedRoute><div className="container section"><Profile /></div></ProtectedRoute>} />
+              <ProtectedRoute><div className="container section"><h1 className="sr-only">Buyer account</h1><Profile /></div></ProtectedRoute>} />
             <Route path="/account/visits" element={
-              <ProtectedRoute><div className="container section"><Visits /></div></ProtectedRoute>} />
+              <ProtectedRoute><div className="container section"><h1 className="sr-only">Buyer account</h1><Visits /></div></ProtectedRoute>} />
             <Route path="/account/enquiries" element={
-              <ProtectedRoute><MyEnquiries /></ProtectedRoute>} />
+              <ProtectedRoute><h1 className="sr-only">Buyer account</h1><MyEnquiries /></ProtectedRoute>} />
 
             {/* The plot / flat mapping editor is a full-screen tool, so it sits
                 beside the dashboard shell rather than inside it. */}
@@ -187,14 +205,15 @@ export default function App() {
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin', 'employee']} redirectTo="/">
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin', 'employee', 'telecaller']} redirectTo="/">
                   <DashboardLayout />
                 </ProtectedRoute>
               }
             >
               <Route index element={<Overview />} />
               <Route path="properties" element={<MyProperties />} />
-              <Route path="property/new" element={<RequireApproved><PropertyForm /></RequireApproved>} />
+              <Route path="property/new" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'admin', 'employee', 'telecaller']}><RequireApproved><PropertyForm /></RequireApproved></ProtectedRoute>} />
               <Route path="property/import" element={
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'admin']}><RequireApproved><BulkImport /></RequireApproved></ProtectedRoute>} />
               <Route path="property/imports" element={
@@ -230,6 +249,28 @@ export default function App() {
 
               <Route path="admin" element={
                 <ProtectedRoute roles={['admin', 'employee']}><AdminOverview /></ProtectedRoute>} />
+              <Route path="telecalling" element={
+                <ProtectedRoute roles={['telecaller']}><TelecallingWorkspace /></ProtectedRoute>} />
+              <Route path="telecalling/leads" element={
+                <ProtectedRoute roles={['telecaller']}><TelecallingMyLeads /></ProtectedRoute>} />
+              <Route path="telecalling/leads/:leadId" element={
+                <ProtectedRoute roles={['telecaller']}><TelecallingLeadDetail /></ProtectedRoute>} />
+              <Route path="telecalling/followups" element={
+                <ProtectedRoute roles={['telecaller']}><TelecallingFollowUps /></ProtectedRoute>} />
+              <Route path="telecalling/calls" element={
+                <ProtectedRoute roles={['telecaller']}><TelecallingCalls /></ProtectedRoute>} />
+              <Route path="telecalling/performance" element={
+                <ProtectedRoute roles={['telecaller']}><TelecallingMyPerformance /></ProtectedRoute>} />
+              <Route path="admin/telecalling" element={
+                <ProtectedRoute roles={['admin']}><AdminTelecallingDashboard /></ProtectedRoute>} />
+              <Route path="admin/telecalling/employees/:employeeId" element={
+                <ProtectedRoute roles={['admin']}><AdminTelecallingEmployee /></ProtectedRoute>} />
+              <Route path="admin/telecalling/team" element={
+                <ProtectedRoute roles={['admin']}><AdminTelecallingTeam /></ProtectedRoute>} />
+              <Route path="admin/telecalling/leads" element={
+                <ProtectedRoute roles={['admin']}><AdminTelecallingQueue /></ProtectedRoute>} />
+              <Route path="admin/telecalling/listings" element={
+                <ProtectedRoute roles={['admin']}><AdminManagedListings /></ProtectedRoute>} />
               <Route path="admin/employees" element={
                 <ProtectedRoute roles={['admin']}><AdminEmployees /></ProtectedRoute>} />
               <Route path="admin/users" element={

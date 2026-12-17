@@ -1,7 +1,11 @@
 import { Link } from 'react-router-dom';
+import { useSeo } from '../service-site/useSeo.js';
+import { NOT_FOUND } from '../seo/seo.js';
 import { Home, Search } from '../components/Icons.jsx';
 
 export default function NotFound() {
+  // a clear title, and nothing for search engines to keep
+  useSeo(NOT_FOUND, { noindex: true });
   return (
     <div className="container section center" style={{ padding: '110px 20px' }}>
       <div style={{ fontFamily: 'var(--font-head)', fontSize: '6rem', fontWeight: 800, color: 'var(--brand-500)', lineHeight: 1 }}>

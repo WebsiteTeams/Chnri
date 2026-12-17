@@ -56,7 +56,7 @@ export default function Services() {
                 <input className="input" placeholder="Search a service or provider…" aria-label="Search services" value={q}
                        onChange={(e) => setQ(e.target.value)} />
               </div>
-              <select className="select" style={{ width: 180 }} value={get('city')}
+              <select className="select" style={{ width: 180 }} aria-label="City" value={get('city')}
                       onChange={(e) => setParam({ city: e.target.value })}>
                 <option value="">All cities</option>
                 {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}

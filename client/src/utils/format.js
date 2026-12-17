@@ -70,10 +70,49 @@ export const TYPE_LABEL = {
 
 export const ROLE_LABEL = {
   owner: 'Owner', buyer: 'Buyer', agent: 'Agent', builder: 'Builder', service: 'Service Partner',
-  admin: 'Admin', employee: 'Employee',
+  admin: 'Admin', employee: 'Employee', telecaller: 'Telecaller',
+};
+
+export const EMPLOYMENT_STATUS = {
+  invited: { label: 'Invited', cls: 'badge-blue' },
+  active: { label: 'Active', cls: 'badge-green' },
+  inactive: { label: 'Inactive', cls: 'badge-navy' },
+  suspended: { label: 'Suspended', cls: 'badge-amber' },
+  terminated: { label: 'Terminated', cls: 'badge-red' },
+};
+
+export const TELECALLING_STATUS = {
+  new: { label: 'New', cls: 'badge-blue' },
+  assigned: { label: 'Assigned', cls: 'badge-navy' },
+  contacted: { label: 'Contacted', cls: 'badge-amber' },
+  interested: { label: 'Interested', cls: 'badge-gold' },
+  'not-interested': { label: 'Not interested', cls: 'badge-red' },
+  'follow-up': { label: 'Follow-up', cls: 'badge-amber' },
+  'site-visit-requested': { label: 'Visit requested', cls: 'badge-gold' },
+  'site-visit-scheduled': { label: 'Visit scheduled', cls: 'badge-gold' },
+  converted: { label: 'Converted', cls: 'badge-green' },
+  lost: { label: 'Lost', cls: 'badge-red' },
+};
+
+export const DISPOSITION_LABEL = {
+  answered: 'Answered', 'no-answer': 'No answer', busy: 'Busy', 'switched-off': 'Switched off',
+  'wrong-number': 'Wrong number', 'callback-requested': 'Asked to be called back',
+  'not-interested': 'Not interested', interested: 'Interested',
+};
+
+export const CHANNEL_LABEL = { website: 'Website', microsite: 'Microsite', chatbot: 'Chatbot', admin: 'Added by admin' };
+
+export const ACTIVITY_STATUS = {
+  available: 'Available', 'on-call': 'On call', busy: 'Busy', 'on-break': 'On break', offline: 'Offline',
 };
 
 export const PORTAL_LABEL = { owner: 'Owner', buyer: 'Buyer', agent: 'Agent', builder: 'Builder', service: 'Service' };
+
+/** What an employee is called by the user types they are in charge of. */
+export const ADMIN_TYPE = { owner: 'Owner Admin', agent: 'Agent Admin', builder: 'Builder Admin', service: 'Service Admin' };
+export const adminTitle = (portals = []) => (portals.length === 1 ? ADMIN_TYPE[portals[0]] : 'Admin');
+/** "Agents" for an agent admin; "Users" when the employee has several types. */
+export const portalNoun = (portals = []) => (portals.length === 1 ? { owner: 'Owners', agent: 'Agents', builder: 'Builders', service: 'Service Providers' }[portals[0]] : 'Users');
 
 export const LEAD_STATUS = {
   new: { label: 'New', cls: 'badge-blue' },

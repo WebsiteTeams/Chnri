@@ -3,6 +3,7 @@
 // allow-lists in services/bankAuction/view.js. Pending, rejected, correction,
 // unpublished and suspended listings answer 404, as if they did not exist.
 const router = require('express').Router();
+const { primaryClientOrigin } = require('../config/origins');
 const { BankAuctionProperty, AuctionDocument, POSSESSION, CATEGORIES } = require('../models/BankAuction');
 const { asyncHandler, HttpError, paginate, escapeRegex } = require('../utils/helpers');
 const { sendDocument } = require('../utils/fileCrypto');
@@ -94,7 +95,7 @@ router.get('/filters', asyncHandler(async (req, res) => {
 
 /** Addresses for search engines. */
 router.get('/sitemap.xml', asyncHandler(async (req, res) => {
-  const origin = (process.env.CLIENT_URL || '').replace(/\/+$/, '');
+  const origin = primaryClientOrigin();
   const rows = await BankAuctionProperty.find({ ...PUBLIC, auctionStatus: { $in: ['UPCOMING', 'LIVE', 'COMPLETED'] } }).select('slug updatedAt').sort({ updatedAt: -1 }).limit(5000).lean();
   const esc = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
   const urls = [`${origin}/bank-auction-properties`, ...rows.map((r) => `${origin}/bank-auction-properties/${r.slug}`)];

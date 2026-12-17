@@ -3,6 +3,7 @@
 const Lead = require('../models/Lead');
 const Property = require('../models/Property');
 const Project = require('../models/Project');
+const { z } = require('zod');
 const { HttpError } = require('../utils/helpers');
 
 const { UNLISTED } = require('./propertyLifecycle');
@@ -47,7 +48,20 @@ async function enquirableBankAuction(id) {
  *
  * @returns {{ lead: object, created: boolean }}
  */
-async function openLead(doc) {
+async function openLead(doc, { channel } = {}) {
+  const result = await upsertLead(doc);
+  // The enquiry is saved by now; telecalling must never make it fail.
+  try {
+    // a repeat that carries consent counts for the enquiry it was merged into
+    if (!result.created && doc.consentAt) await Lead.updateOne({ _id: result.lead._id, consentAt: null }, { consentAt: doc.consentAt });
+    await require('./telecalling/queue').queueIfEligible(result.lead._id, channel);
+  } catch (e) {
+    console.error('[telecalling] could not queue lead:', e.message);
+  }
+  return result;
+}
+
+async function upsertLead(doc) {
   const listing = doc.property || doc.project || doc.service || doc.bankAuction || 'general';
   const dedupeKey = `${doc.phone}|${doc.source}|${listing}`;
 
@@ -92,4 +106,12 @@ async function openLead(doc) {
   }
 }
 
-module.exports = { enquirableProperty, enquirableProject, enquirableBankAuction, openLead, UNLISTED, CLOSED_STATUSES };
+/** Every public enquiry needs the visitor's explicit consent to be contacted. The
+ *  website's checkbox is only a convenience: this is the check that counts. */
+const CONSENT_MESSAGE = 'Please agree to be contacted about this enquiry';
+const consentField = () => z.boolean({ message: 'Consent must be true or false' }).optional();
+function requireConsent(data) {
+  if (data.consent !== true) throw new HttpError(422, CONSENT_MESSAGE);
+}
+
+module.exports = { requireConsent, consentField, CONSENT_MESSAGE, enquirableProperty, enquirableProject, enquirableBankAuction, openLead, UNLISTED, CLOSED_STATUSES };

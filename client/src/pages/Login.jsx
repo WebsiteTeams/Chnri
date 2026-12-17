@@ -44,7 +44,7 @@ export default function Login() {
   // Buyers have no dashboard shell — land them on the homepage instead,
   // unless the caller asked for somewhere specific via ?next=.
   const explicitNext = params.get('next');
-  const destFor = (u) => (u.role === 'employee' ? '/staff' : explicitNext || (u.role === 'buyer' ? '/' : '/dashboard'));
+  const destFor = (u) => (u.role === 'employee' ? '/staff' : u.role === 'telecaller' ? '/dashboard/telecalling' : explicitNext || (u.role === 'buyer' ? '/' : '/dashboard'));
   const info = roleInfo(role);
 
   useEffect(() => { if (isAuthed) nav(destFor(user), { replace: true }); }, [isAuthed, user, nav, explicitNext]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -183,8 +183,7 @@ export default function Login() {
 
             <div className="row-between" style={{ marginTop: -4 }}>
               <label className="checkline"><input type="checkbox" defaultChecked /> Keep me signed in</label>
-              {/* there is no self-service reset yet, so this says what actually works */}
-              <Link to="/contact" className="small gold strong">Forgot password? Contact support</Link>
+              <Link to="/forgot-password" className="small gold strong">Forgot password?</Link>
             </div>
 
             <button className="btn btn-primary btn-block btn-lg" disabled={busy || cooldown > 0}>

@@ -12,7 +12,8 @@ const { asyncHandler, nn, HttpError, objectId } = require('../utils/helpers');
 const leadEngine = require('../services/leadEngine');
 const notify = require('../services/notify');
 const leadNotes = require('../services/leadNotes');
-const { enquirableProperty, enquirableProject, enquirableBankAuction, openLead } = require('../services/enquiry');
+const { enquirableProperty, enquirableProject, enquirableBankAuction, openLead, requireConsent, consentField } = require('../services/enquiry');
+const { leadSubmission } = require('../middleware/rateLimits');
 
 const STAGE_LABEL = {
   new: 'New', contacted: 'Contacted', 'visit-scheduled': 'Visit Scheduled',
@@ -29,7 +30,8 @@ const leadSchema = z.object({
   phone: z.string().regex(/^[0-9]{10}$/, 'Enter a valid 10 digit mobile number'),
   email: z.string().email('Enter a valid email').optional().or(z.literal('')),
   message: z.string().max(1500).optional(),
-  consent: z.boolean().optional(), // agreed to be contacted
+  consent: consentField(), // agreed to be contacted - required, see requireConsent
+  channel: z.enum(['website', 'microsite']).optional(), // which form it came through
   property_id: objectId('Invalid property').optional(),
   project_id: objectId('Invalid project').optional(),
   service_id: objectId('Invalid service').optional(),
@@ -108,8 +110,9 @@ function canAccessLead(lead, user) {
   return String(lead.receiver) === uid || (lead.assignedTo && String(lead.assignedTo) === uid);
 }
 
-router.post('/', optionalAuth, asyncHandler(async (req, res) => {
+router.post('/', leadSubmission, optionalAuth, asyncHandler(async (req, res) => {
   const d = leadSchema.parse(req.body);
+  requireConsent(d);
 
   let receiver_id = null;
   let source = 'contact';
@@ -122,12 +125,10 @@ router.post('/', optionalAuth, asyncHandler(async (req, res) => {
   } else if (d.bank_auction_id) {
     const l = await enquirableBankAuction(d.bank_auction_id);
     // an enquiry about an auction is a request for information, never a bid or a registration
-    if (d.consent !== true) throw new HttpError(422, 'Please agree to be contacted about this enquiry');
     receiver_id = l.submittedBy; source = 'bank-auction';
   } else if (d.service_id) {
     const s = await ServiceOffering.findById(d.service_id).populate('user', 'status approvalStatus').lean();
     if (!s || s.status !== 'active' || !canPublish(s.user)) throw new HttpError(404, 'Service not found');
-    if (d.consent !== true) throw new HttpError(422, 'Please agree to be contacted about this enquiry');
     receiver_id = s.user._id; source = 'service';
   } else {
     const admin = await User.findOne({ role: 'admin' }).select('_id').lean();
@@ -151,7 +152,7 @@ router.post('/', optionalAuth, asyncHandler(async (req, res) => {
     phone: d.phone,
     message: nn(d.message),
     source,
-  });
+  }, { channel: d.channel });
   if (!created) {
     if (nn(d.message)) await leadNotes.addNote(lead._id, { text: `Enquired again: ${d.message}`.slice(0, 1000) });
     return res.status(200).json({ message: THANK_YOU });
@@ -167,7 +168,7 @@ router.post('/', optionalAuth, asyncHandler(async (req, res) => {
     title: 'New enquiry on your listing',
     body: `${d.name} (${d.phone}) is interested — tap to follow up.`,
     link: '/dashboard/leads',
-    property: d.property_id ? new mongoose.Types.ObjectId(d.property_id) : null,
+    property_id: d.property_id || null,
   });
 
   res.status(201).json({ message: THANK_YOU });

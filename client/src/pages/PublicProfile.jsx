@@ -6,6 +6,8 @@ import ProjectCard from '../components/ProjectCard.jsx';
 import ServiceCard from '../components/ServiceCard.jsx';
 import EnquiryForm from '../components/EnquiryForm.jsx';
 import { Avatar, Crumbs, Empty, Notice, PageLoader } from '../components/ui.jsx';
+import { useSeo } from '../service-site/useSeo.js';
+import * as SEO from '../seo/seo.js';
 import { ROLE_LABEL, shortDate } from '../utils/format.js';
 import { Shield, MapPin, Phone, Mail, Award, Home as HomeIcon, Building, Document } from '../components/Icons.jsx';
 
@@ -23,6 +25,8 @@ export default function PublicProfile() {
       .catch((e) => live && setError(errMsg(e, 'Profile not found')));
     return () => { live = false; };
   }, [id]);
+
+  useSeo(error ? { ...SEO.NOT_FOUND, title: `Profile not found | ${SEO.SITE_NAME}` } : u ? SEO.profile(u, id) : null, { noindex: !!error });
 
   if (error) return <div className="container section"><Notice type="err">{error}</Notice></div>;
   if (!u) return <PageLoader label="Loading profile…" />;

@@ -8,6 +8,8 @@ const { ZodError } = require('zod');
 const { HttpError } = require('./utils/helpers');
 const { getJwtSecret } = require('./config/secrets');
 const { trustProxyHops } = require('./config/proxy');
+const { originAllowed, warnIfUnconfigured } = require('./config/origins');
+const securityHeaders = require('./middleware/securityHeaders');
 
 // Checked while the app is being built, so a production server with a missing
 // or weak JWT_SECRET stops here instead of starting up and serving requests.
@@ -23,11 +25,11 @@ const app = express();
 // …and req.ip is what the sign-in limits count against, so the number of
 // proxies trusted is exact and configurable (config/proxy.js) — never "all".
 app.set('trust proxy', trustProxyHops());
+app.disable('x-powered-by');
+warnIfUnconfigured();
+// first, so that even a refused request carries the headers
+app.use(securityHeaders);
 
-const stripSlash = (u) => (u || '').trim().replace(/\/+$/, '');
-const corsOrigins = [process.env.CLIENT_URL, 'https://nri-nine.vercel.app', 'http://localhost:5173']
-  .filter(Boolean).map(stripSlash);
-const originAllowed = (origin) => !origin || corsOrigins.includes(stripSlash(origin));
 // A browser page on any other site is refused outright — a plain 403, before
 // any route runs — rather than surfacing as a server error.
 app.use((req, res, next) => {
@@ -40,6 +42,8 @@ app.use(cors({
   credentials: true,
   exposedHeaders: ['Retry-After'], // so the sign-in page can show how long to wait
 }));
+// reads its own, smaller body, after checking who is calling
+app.use('/api/webhooks/superfone', require('./routes/superfone-webhook.routes'));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
@@ -105,11 +109,13 @@ app.use('/api/admin/properties', require('./routes/admin-properties.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/stats', require('./routes/stats.routes'));
 app.use('/api/home', require('./routes/home.routes'));
+app.use('/api/seo', require('./routes/seo.routes'));
 app.use('/api/bank-auctions', require('./routes/bank-auction.routes'));
 app.use('/api/public/bank-auctions', require('./routes/public-bank-auction.routes'));
 app.use('/api/bots', require('./routes/bot.routes'));
 app.use('/api/upload', require('./routes/upload.routes'));
 app.use('/api/rentals', require('./routes/rental.routes'));
+app.use('/api/telecalling', require('./routes/telecalling.routes'));
 
 app.use((_req, res) => res.status(404).json({ message: 'Route not found' }));
 

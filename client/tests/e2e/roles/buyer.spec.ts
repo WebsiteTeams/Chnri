@@ -6,7 +6,7 @@ import { expectHealthy, field, pathOf, qa } from '../helpers/page';
 import { anonymous, asRole, json, asAccount } from '../helpers/api';
 import { visitsAndShortlistSuite, accountSuite } from '../helpers/shared-suites';
 import { registerFresh } from '../helpers/fresh';
-import { PASSWORD } from '../helpers/accounts';
+import { PASSWORD, FRESH_PASSWORD } from '../helpers/accounts';
 
 test.use({ storageState: authFile('buyer') });
 const base = { role: 'buyer' as const, area: 'feature' };
@@ -83,6 +83,7 @@ scenario({ ...base, id: 'BUYER-VISIT-BOT-01', feature: 'Site visit assistant', t
     await feed.getByPlaceholder('10 digit mobile').fill('9811100077');
     await feed.getByRole('button', { name: 'Next' }).click();
     await feed.getByRole('button', { name: 'Skip' }).click();
+    await feed.getByRole('checkbox').check();
     await feed.getByRole('button', { name: 'Request visit' }).click();
     await expect(feed.getByText(/Visit requested for .* at 14:30/)).toBeVisible();
     const mine = (await json(await (await asRole('buyer')).get('/bots/visits'))).data as any[];
@@ -108,18 +109,18 @@ scenario({ ...base, id: 'BUYER-PW-01', feature: 'Password', title: 'Change passw
     try {
       await page.goto('/login?role=buyer');
       await page.getByPlaceholder('you@example.com').fill(u.email);
-      await page.getByPlaceholder('Enter your password').fill(PASSWORD);
+      await page.getByPlaceholder('Enter your password').fill(FRESH_PASSWORD);
       await page.locator('form').getByRole('button', { name: /^Login/ }).click();
       await page.waitForURL((x) => x.pathname === '/');
       await page.goto('/account/settings');
-      await field(page, 'Current password').fill(PASSWORD);
-      await field(page, /^New password/).fill('Buyer-New-Pass-3');
-      await field(page, 'Confirm new password').fill('Buyer-New-Pass-3');
+      await field(page, 'Current password').fill(FRESH_PASSWORD);
+      await field(page, /^New password/).fill('Buyer-Fresh-Quill-31');
+      await field(page, 'Confirm new password').fill('Buyer-Fresh-Quill-31');
       await page.getByRole('button', { name: /Change password|Update password/ }).click();
       await expect(page.getByText('Password changed')).toBeVisible();
       const ctx = await anonymous();
-      expect((await ctx.post('/auth/login', { email: u.email, password: PASSWORD })).status()).toBe(401);
-      expect((await (await asAccount(u.email, 'Buyer-New-Pass-3')).get('/auth/me')).status()).toBe(200);
+      expect((await ctx.post('/auth/login', { email: u.email, password: FRESH_PASSWORD })).status()).toBe(401);
+      expect((await (await asAccount(u.email, 'Buyer-Fresh-Quill-31')).get('/auth/me')).status()).toBe(200);
     } finally { await page.context().close(); }
   });
 

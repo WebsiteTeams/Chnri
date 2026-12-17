@@ -2,7 +2,7 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const { z } = require('zod');
 const User = require('../models/User');
-const { signToken, requireAuth, requireAuthAllowTemporary, passwordChangeMoment } = require('../middleware/auth');
+const { revokeToken, readToken, signToken, requireAuth, requireAuthAllowTemporary, passwordChangeMoment } = require('../middleware/auth');
 const { temporaryPasswordLapsed, staffPasswordProblem } = require('../utils/passwords');
 const { writeAudit } = require('../services/audit');
 const projectReview = require('../services/projectReview');
@@ -11,6 +11,10 @@ const { asyncHandler, makeSlug, nn, parseJson, paginate, HttpError, toSnakeCase 
 const Notification = require('../models/Notification');
 const { scopePortals, reviewersFor, isStaff } = require('../services/staffScope');
 const loginThrottle = require('../services/loginThrottle');
+const { passwordProblem } = require('../utils/passwordPolicy');
+const { registration, passwordChange, recovery, resetAttempt } = require('../middleware/rateLimits');
+const accountRecovery = require('../services/accountRecovery');
+const TelecallingEmployee = require('../models/TelecallingEmployee');
 
 /** The logged-in user as the client gets it. Employees also get
  *  `scope_portals`: the user types they have anyone assigned in. */
@@ -29,14 +33,21 @@ const registerSchema = z.object({
   name: z.string().min(2, 'Name is too short').max(120),
   email: z.string().email('Enter a valid email'),
   phone: z.string().regex(/^[0-9]{10}$/, 'Enter a valid 10 digit mobile number'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z.string().min(1, 'Choose a password'),
   role: z.enum(ROLES),
   company_name: z.string().max(160).optional(),
   rera_id: z.string().max(60).optional(),
   service_category: z.string().max(80).optional(),
   experience_years: z.coerce.number().int().min(0).max(70).optional(),
   city: z.string().max(80).optional(),
+}).superRefine((d, ctx) => {
+  const problem = passwordProblem(d.password, d);
+  if (problem) ctx.addIssue({ code: 'custom', path: ['password'], message: problem });
 });
+
+// One answer for "that email is taken" and "that number is taken", so the form
+// does not say which of the two (or whether either) belongs to an existing account.
+const CANNOT_REGISTER = 'We could not create an account with those details. If you already have an account, sign in instead, or contact support.';
 
 const PUBLIC_FIELDS = 'name email phone role companyName reraId serviceCategory experienceYears city locality about avatarUrl website isVerified status createdAt';
 
@@ -47,11 +58,11 @@ function shapeUser(doc) {
   return toSnakeCase(obj);
 }
 
-router.post('/register', asyncHandler(async (req, res) => {
+router.post('/register', registration, asyncHandler(async (req, res) => {
   const data = registerSchema.parse(req.body);
 
   const exists = await User.findOne({ $or: [{ email: data.email }, { phone: data.phone }] }).select('_id').lean();
-  if (exists) throw new HttpError(409, 'An account already exists with this email or mobile number');
+  if (exists) throw new HttpError(409, CANNOT_REGISTER);
 
   // Builders and service providers now supply their entity/category details
   // via their own verification wizard (builder.routes.js /
@@ -72,6 +83,10 @@ router.post('/register', asyncHandler(async (req, res) => {
     // verification and cannot post until the employee assigned to them (or an
     // admin) approves it. Buyers have nothing to post, so nothing to verify.
     approvalStatus: data.role === 'buyer' ? 'approved' : 'pending',
+  }).catch((e) => {
+    // two sign-ups with the same details at the same moment: the unique index decides
+    if (e.code === 11000) throw new HttpError(409, CANNOT_REGISTER);
+    throw e;
   });
 
   if (user.approvalStatus === 'pending') {
@@ -92,7 +107,7 @@ router.post('/login', asyncHandler(async (req, res) => {
   const { email, password, role } = z.object({
     email: z.string().min(3, 'Enter your email or mobile number'),
     password: z.string().min(1, 'Enter your password'),
-    role: z.enum([...ROLES, 'admin', 'employee']).optional(),
+    role: z.enum([...ROLES, 'admin', 'employee', 'telecaller']).optional(),
   }).parse(req.body);
 
   // Counted against this address and this account before the password is
@@ -117,6 +132,7 @@ router.post('/login', asyncHandler(async (req, res) => {
   }
 
   if (role && role !== user.role) {
+    if (user.role === 'telecaller') throw new HttpError(403, 'Telecalling staff sign in from the staff sign-in page.');
     throw new HttpError(403, `This account is registered as ${user.role}. Please use the ${user.role} tab.`);
   }
 
@@ -124,6 +140,34 @@ router.post('/login', asyncHandler(async (req, res) => {
   const fresh = await User.findById(user._id).select('-passwordHash').lean();
   const safe = await sessionUser(fresh || user);
   res.json({ token: signToken(user), user: safe });
+}));
+
+/* ---- forgotten password -------------------------------------------------- */
+
+// Same answer whether or not the account exists (and the work is done in the
+// background), so this cannot be used to find out who has an account.
+router.post('/forgot-password', recovery, asyncHandler(async (req, res) => {
+  const { identifier } = z.object({ identifier: z.string().trim().min(3, 'Enter your email or mobile number').max(160) }).parse(req.body);
+  await accountRecovery.request(identifier);
+  res.json({ message: accountRecovery.GENERIC });
+}));
+
+// Lets the reset page say "expired" before the person types a password.
+router.post('/reset-password/check', resetAttempt, asyncHandler(async (req, res) => {
+  const { token } = z.object({ token: z.string().max(200) }).parse(req.body);
+  const { state } = await accountRecovery.lookup(token);
+  res.json({ state, ...(state !== 'valid' ? { message: accountRecovery.MESSAGES[state] } : {}) });
+}));
+
+router.post('/reset-password', resetAttempt, asyncHandler(async (req, res) => {
+  const { token, new_password } = z.object({ token: z.string().max(200), new_password: z.string().min(1, 'Choose a new password').max(200) }).parse(req.body);
+  let user;
+  try { user = await accountRecovery.reset(token, new_password); } catch (e) {
+    if (e.code) return res.status(400).json({ message: e.message, state: e.code });
+    throw e;
+  }
+  await writeAudit({ user: { _id: user._id } }, { targetUser: user._id, action: 'password_reset' }); // the person themselves is the actor
+  res.json({ message: 'Your password has been changed. Sign in with the new password.' });
 }));
 
 router.get('/me', requireAuthAllowTemporary, asyncHandler(async (req, res) => {
@@ -162,10 +206,17 @@ router.put('/profile', requireAuth, asyncHandler(async (req, res) => {
   res.json({ user: shapeUser(user) });
 }));
 
-router.put('/password', requireAuthAllowTemporary, asyncHandler(async (req, res) => {
+// Ends this session on the server: the token stops working even if someone copied it.
+router.post('/logout', asyncHandler(async (req, res) => {
+  const token = readToken(req);
+  if (token) await revokeToken(token);
+  res.json({ message: 'Signed out' });
+}));
+
+router.put('/password', requireAuthAllowTemporary, passwordChange, asyncHandler(async (req, res) => {
   const { current_password, new_password } = z.object({
     current_password: z.string().min(1),
-    new_password: z.string().min(6, 'New password must be at least 6 characters'),
+    new_password: z.string().min(1, 'Choose a new password'),
   }).parse(req.body);
 
   const user = await User.findById(req.user._id).select('passwordHash email phone role').lean();
@@ -174,7 +225,9 @@ router.put('/password', requireAuthAllowTemporary, asyncHandler(async (req, res)
   if (!ok) throw new HttpError(400, 'Current password is incorrect');
 
   if (current_password === new_password) throw new HttpError(400, 'Choose a password different from the current one');
-  if (isStaff(user)) {
+  const weak = passwordProblem(new_password, user);
+  if (weak) throw new HttpError(422, weak);
+  if (isStaff(user) || user.role === 'telecaller') {
     const problem = staffPasswordProblem(new_password, user);
     if (problem) throw new HttpError(422, problem);
   }
@@ -189,6 +242,10 @@ router.put('/password', requireAuthAllowTemporary, asyncHandler(async (req, res)
     { new: true }
   );
   await writeAudit(req, { targetUser: req.user._id, action: 'password_change' });
+  // replacing the temporary password is what accepts a telecaller's invitation
+  if (user.role === 'telecaller') {
+    await TelecallingEmployee.updateOne({ user: req.user._id, employmentStatus: 'invited' }, { employmentStatus: 'active' });
+  }
   res.json({ message: 'Password updated', token: signToken(updated) });
 }));
 

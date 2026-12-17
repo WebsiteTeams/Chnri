@@ -7,6 +7,7 @@
 // and adds the QA accounts the tests need (see QA_ACCOUNTS in accounts.ts).
 import { createRequire } from 'node:module';
 import crypto from 'node:crypto';
+import http from 'node:http';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +24,7 @@ if (!/^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?\/?$/.test(MONGO)) {
 const DB = 'rni_e2e';
 const API_PORT = process.env.E2E_API_PORT || '5701';
 const WEB_PORT = process.env.E2E_WEB_PORT || '5773';
+const SUPERFONE_PORT = process.env.E2E_SUPERFONE_PORT || '5702';
 
 Object.assign(process.env, {
   MONGODB_URI: MONGO,
@@ -36,7 +38,20 @@ Object.assign(process.env, {
   // One browser address signs in as many accounts. The per-account limit stays
   // at its default so the account pause can still be tested.
   LOGIN_MAX_FAILED_PER_IP: '500',
+  // The browser tests sign up and send enquiries from one address; the abuse limits stay on, just very high.
+  RL_LEAD_IP_MAX: '100000', RL_LEAD_PHONE_MAX: '100000', RL_CONTACT_MAX: '100000', RL_PROFILE_MAX: '100000', RL_REGISTER_MAX: '100000', RL_PASSWORD_MAX: '100000',
+  // Telephony is a local stand-in (below). These are set so that a real key in
+  // server/.env is never loaded by the browser tests.
+  SUPERFONE_API_KEY: 'e2e-not-a-real-key',
+  SUPERFONE_BASE_URL: `http://127.0.0.1:${SUPERFONE_PORT}`,
+  SUPERFONE_WEBHOOK_SECRET: 'e2e-webhook-secret-not-real-000000',
 });
+
+// Answers click-to-call the way Superfone's documentation describes; no call is made.
+http.createServer((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.end(JSON.stringify({ data: { notificationID: 1, sentSuccess: true, request_uuid: `c2c_req_${crypto.randomBytes(6).toString('hex')}` }, message: 'success' }));
+}).listen(Number(SUPERFONE_PORT), '127.0.0.1');
 delete process.env.ANTHROPIC_API_KEY; // assistants fall back to their built-in answers; no outside calls
 
 const mongoose = require('mongoose');

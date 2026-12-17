@@ -5,7 +5,7 @@ import { SIDEBAR } from '../helpers/navigation';
 import { expectHealthy, pathOf, qa, settle } from '../helpers/page';
 import { anonymous, asRole, json, asAccount } from '../helpers/api';
 import { registerFresh, approve, sampleProperty } from '../helpers/fresh';
-import { PASSWORD } from '../helpers/accounts';
+import { PASSWORD, FRESH_PASSWORD } from '../helpers/accounts';
 
 // admins have no public profile, so their menu does not offer one
 dashboardSuite({ role: 'admin', prefix: 'ADMIN', start: '/dashboard', title: 'Admin Dashboard', links: SIDEBAR.admin!, cross: true, userMenu: ['Dashboard', 'Account Settings', 'Log out'] });
@@ -51,7 +51,7 @@ scenario({ ...base, id: 'ADMIN-USERS-03', feature: 'Users: suspend', title: 'Sus
     const admin = await asRole('admin');
     expect((await admin.put(`/admin/users/${u.id}/status`, { status: 'suspended' })).status()).toBe(200);
     expect((await u.api.get('/auth/me')).status(), 'old token').toBe(403);
-    const login = await (await anonymous()).post('/auth/login', { email: u.email, password: PASSWORD });
+    const login = await (await anonymous()).post('/auth/login', { email: u.email, password: FRESH_PASSWORD });
     expect(login.status()).toBe(403);
     await page.goto(`/dashboard/admin/users/${u.id}`);
     await expectHealthy(page);
@@ -75,12 +75,12 @@ scenario({ ...base, id: 'ADMIN-EMP-01', feature: 'Employees', title: 'Add an emp
     const email = `qa.emp.${Date.now().toString(36)}@qa.test`;
     await page.goto('/dashboard/admin/employees');
     await expectHealthy(page);
-    await page.getByRole('button', { name: /Add employee|Add your first employee/ }).first().click();
+    await page.getByRole('button', { name: /Add employee|Add your first employee|Hire an admin|Hire your first admin/ }).first().click();
     const dialog = page.getByRole('dialog');
     await dialog.locator('.field').filter({ has: page.locator('label', { hasText: 'Full name' }) }).locator('input').fill(name);
     await dialog.locator('.field').filter({ has: page.locator('label', { hasText: /^Email/ }) }).locator('input').fill(email);
     await dialog.locator('.field').filter({ has: page.locator('label', { hasText: /^Phone/ }) }).locator('input').fill(`6${String(Date.now()).slice(-9)}`);
-    await dialog.getByRole('button', { name: /^Owner$/ }).or(dialog.getByText('Owner', { exact: true })).first().click();
+    await dialog.getByText('Owner Admin', { exact: true }).first().click();
     await dialog.locator('button.btn-primary').click();
     await expect(page.getByText(/temporary password/i).first()).toBeVisible();
     await page.getByRole('button', { name: 'Done' }).click();

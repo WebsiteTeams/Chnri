@@ -1,5 +1,21 @@
 const mongoose = require('mongoose');
 
+// RNI's own telecalling pipeline, kept apart from the lister's `status` and
+// `assignedTo` (services/telecalling).
+const TELECALLING_STATUSES = ['new', 'assigned', 'contacted', 'interested', 'not-interested', 'follow-up',
+  'site-visit-requested', 'site-visit-scheduled', 'converted', 'lost'];
+const telecallingSchema = new mongoose.Schema({
+  status: { type: String, enum: TELECALLING_STATUSES },
+  channel: { type: String, enum: ['website', 'microsite', 'chatbot', 'admin'] },
+  assignee: { type: mongoose.Schema.Types.ObjectId, ref: 'TelecallingEmployee' },
+  queuedAt: { type: Date },
+  assignedAt: { type: Date },
+  lastContactedAt: { type: Date },
+  nextFollowUpAt: { type: Date },
+  // its telecaller was terminated and nobody else has taken it yet
+  handover: { type: Boolean },
+}, { _id: false });
+
 const leadSchema = new mongoose.Schema(
   {
     receiver: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -42,6 +58,8 @@ const leadSchema = new mongoose.Schema(
     // phone|source|listing while this is the person's open lead on that listing
     // (services/enquiry.js); removed once the lead is closed or a day old.
     dedupeKey: { type: String, select: false },
+    // present only on leads in RNI's telecalling queue; never sent to listers or buyers
+    telecalling: { type: telecallingSchema, select: false },
     notes: {
       type: [{
         text: { type: String, required: true, trim: true, maxlength: 1000 },
@@ -64,4 +82,8 @@ leadSchema.index({ phone: 1 });
 // identical enquiries, on any number of server instances, becoming two leads.
 leadSchema.index({ dedupeKey: 1 }, { unique: true, partialFilterExpression: { dedupeKey: { $type: 'string' } } });
 
+leadSchema.index({ 'telecalling.assignee': 1, 'telecalling.status': 1 });
+leadSchema.index({ 'telecalling.status': 1, 'telecalling.queuedAt': -1 });
+
 module.exports = mongoose.model('Lead', leadSchema);
+module.exports.TELECALLING_STATUSES = TELECALLING_STATUSES;

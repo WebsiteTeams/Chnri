@@ -12,6 +12,8 @@ import Lightbox from '../components/property/Lightbox.jsx';
 import { propertyFacts, pricingRows } from '../utils/propertyFacts.js';
 import { amenityIcon } from '../components/property/amenityIcons.js';
 import { Avatar, Crumbs, Notice, PageLoader } from '../components/ui.jsx';
+import { useSeo } from '../service-site/useSeo.js';
+import * as SEO from '../seo/seo.js';
 import {
   priceLabel, area, rupees, timeAgo, titleCase, PURPOSE_LABEL, TYPE_LABEL, ROLE_LABEL, shareUrl,
 } from '../utils/format.js';
@@ -51,6 +53,9 @@ export default function PropertyDetail() {
       .catch((e) => live && setError(errMsg(e, 'Property not found')));
     return () => { live = false; };
   }, [idOrSlug]);
+
+  // its own title and description; a listing that is not live, or not found, is kept out of search results
+  useSeo(error ? { ...SEO.NOT_FOUND, title: `Property not found | ${SEO.SITE_NAME}` } : p ? SEO.property(p) : null, { noindex: !!error || (!!p && !SEO.indexable(p)) });
 
   // Fired in parallel with the property fetch above, not chained after it —
   // an owner can publish a microsite for their listing; when they have, that

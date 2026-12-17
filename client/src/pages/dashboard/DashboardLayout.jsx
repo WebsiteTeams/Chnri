@@ -18,6 +18,13 @@ export default function DashboardLayout() {
     return <Navigate to={`${to}${loc.search}`} replace />;
   }
 
+  if (user.role === 'telecaller') {
+    const onProfile = loc.pathname === '/dashboard/profile';
+    // a temporary password has to be replaced before anything else will answer
+    if (user.must_change_password && !onProfile) return <Navigate to="/dashboard/profile" replace />;
+    if (!onProfile && !loc.pathname.startsWith('/dashboard/telecalling')) return <Navigate to="/dashboard/telecalling" replace />;
+  }
+
   const isPending = user.approval_status === 'pending';
   const isRejected = user.approval_status === 'rejected';
 
@@ -46,7 +53,7 @@ export default function DashboardLayout() {
           {user.must_change_password && (
             <div style={{ marginBottom: 20 }}>
               <Notice type="info">
-                You are signed in with the default password. <Link to="/dashboard/profile" className="strong">Change your password</Link> to keep your account secure.
+                You are signed in with a temporary password. <Link to="/dashboard/profile" className="strong">Change your password</Link> to keep your account secure.
               </Notice>
             </div>
           )}

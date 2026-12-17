@@ -19,6 +19,7 @@ export default function FlowRunner({ flow: flowName, extra = {}, onSubmit, onDon
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+  const [consent, setConsent] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -72,7 +73,7 @@ export default function FlowRunner({ flow: flowName, extra = {}, onSubmit, onDon
   async function finish() {
     setBusy(true); setError('');
     try {
-      const data = await onSubmit({ ...answers, ...extra });
+      const data = await onSubmit({ ...answers, ...extra, ...(flow.consent ? { consent } : {}) });
       setResult(data);
       onDone?.(data);
     } catch (e) {
@@ -160,9 +161,15 @@ export default function FlowRunner({ flow: flowName, extra = {}, onSubmit, onDon
       {done && (
         <div className="flow-submit">
           <p className="small muted mb-2">That&apos;s everything. Ready to send?</p>
+          {flow.consent && (
+            <label className="checkline tiny mb-2">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              {flow.consent}
+            </label>
+          )}
           <div className="row" style={{ gap: 8 }}>
             <button className="btn btn-outline btn-sm" onClick={back}>Change something</button>
-            <button className="btn btn-primary" onClick={finish} disabled={busy}>
+            <button className="btn btn-primary" onClick={finish} disabled={busy || (!!flow.consent && !consent)}>
               {busy ? <><span className="spinner" /> Sending…</> : (flow.submitLabel || 'Submit')}
             </button>
           </div>

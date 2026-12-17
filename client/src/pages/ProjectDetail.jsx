@@ -6,6 +6,8 @@ import ProjectCard from '../components/ProjectCard.jsx';
 import ProjectBot from '../components/ProjectBot.jsx';
 import MicrositeRenderer from '../microsite/property/MicrositeRenderer.jsx';
 import { Avatar, Crumbs, Notice, PageLoader } from '../components/ui.jsx';
+import { useSeo } from '../service-site/useSeo.js';
+import * as SEO from '../seo/seo.js';
 import { money, area, shortDate, titleCase } from '../utils/format.js';
 import {
   MapPin, Building, Layers, Calendar, Shield, Check, Phone, ChevronLeft, ChevronRight, Document,
@@ -29,6 +31,8 @@ export default function ProjectDetail() {
       .catch((e) => live && setError(errMsg(e, 'Project not found')));
     return () => { live = false; };
   }, [idOrSlug]);
+
+  useSeo(error ? { ...SEO.NOT_FOUND, title: `Project not found | ${SEO.SITE_NAME}` } : p ? SEO.project(p) : null, { noindex: !!error });
 
   // Fired in parallel with the project fetch above — a builder can publish a
   // microsite for their project; when they have, it fully replaces this page.

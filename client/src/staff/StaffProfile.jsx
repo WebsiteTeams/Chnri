@@ -19,9 +19,9 @@ export default function StaffProfile() {
     e.preventDefault();
     setError('');
     // the server applies the same rules (utils/passwords.js)
-    if (pw.new_password.length < 10 || !/[a-z]/.test(pw.new_password) || !/[A-Z]/.test(pw.new_password)
+    if (pw.new_password.length < 12 || !/[a-z]/.test(pw.new_password) || !/[A-Z]/.test(pw.new_password)
         || !/\d/.test(pw.new_password) || !/[^A-Za-z0-9]/.test(pw.new_password)) {
-      setError('Use at least 10 characters with an upper-case letter, a lower-case letter, a number and a symbol');
+      setError('Use at least 12 characters with an upper-case letter, a lower-case letter, a number and a symbol');
       return;
     }
     if (pw.new_password !== pw.confirm) { setError('The two new passwords do not match'); return; }

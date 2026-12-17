@@ -1,10 +1,11 @@
 // Phase 4: authentication, for every role separately and for the visitor.
 import { scenario, expect, test } from '../helpers/scenario';
-import { LOGIN_ROLES, QA, ROLES, PASSWORD, authFile, type RoleKey } from '../helpers/accounts';
+import { LOGIN_ROLES, QA, ROLES, PASSWORD, FRESH_PASSWORD, authFile, type RoleKey } from '../helpers/accounts';
 import { loginThroughForm, expectHealthy, pathOf, settle } from '../helpers/page';
 import { Api, anonymous, asAccount, asRole, login, json, tokenOf } from '../helpers/api';
 import { API_URL } from '../helpers/env';
 import { request } from '@playwright/test';
+import { registerFresh } from '../helpers/fresh';
 
 const prefix = (r: RoleKey) => r.toUpperCase().replace('RENTAL-', 'RENTAL-');
 const tabFor = (r: RoleKey) => (r === 'rental-owner' ? 'owner' : ['owner', 'agent', 'builder', 'service'].includes(r) ? r : 'buyer');
@@ -152,7 +153,8 @@ scenario({ ...pub, id: 'AUTH-PUB-05', title: 'Expired or invalid session', expec
     await page.goto('/about');
     await page.evaluate(() => localStorage.setItem('rni_token', 'not-a-real-token'));
     await page.goto('/dashboard');
-    await page.waitForURL(/\/login/);
+    await page.waitForURL(/\/login\?expired=1/); // the app lands on /login first, then reloads with the message
+    await page.waitForLoadState('load');
     expect(await page.evaluate(() => localStorage.getItem('rni_token'))).toBeNull();
   });
 
@@ -244,14 +246,15 @@ scenario({ ...pub, id: 'AUTH-PUB-12', title: 'Repeated wrong passwords on one ac
 
 scenario({ ...pub, id: 'AUTH-PUB-13', title: 'Session survives only for the right person', expected: 'A token stays valid after a refresh and an old token stops working once the password changes', severity: 'High', url: '/api/auth/password' },
   async () => {
-    const api = await asAccount('outsider@qa.test', PASSWORD);
+    const u = await registerFresh('buyer', 'session');
+    const api = await asAccount(u.email, FRESH_PASSWORD);
     expect((await api.get('/auth/me')).status()).toBe(200);
-    const changed = await api.put('/auth/password', { current_password: PASSWORD, new_password: 'Changed-Pass-9' });
+    const changed = await api.put('/auth/password', { current_password: FRESH_PASSWORD, new_password: 'Changed-Pass-Harbor-9' });
     expect(changed.status(), await changed.text()).toBe(200);
     expect((await api.get('/auth/me')).status(), 'the old token must stop working').toBe(401);
-    const again = await asAccount('outsider@qa.test', 'Changed-Pass-9');
+    const again = await asAccount(u.email, 'Changed-Pass-Harbor-9');
     expect((await again.get('/auth/me')).status()).toBe(200);
-    const back = await again.put('/auth/password', { current_password: 'Changed-Pass-9', new_password: PASSWORD });
+    const back = await again.put('/auth/password', { current_password: 'Changed-Pass-Harbor-9', new_password: FRESH_PASSWORD });
     expect(back.status()).toBe(200);
   });
 

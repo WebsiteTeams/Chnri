@@ -75,23 +75,42 @@ test('WhatsApp goes to the lead\'s own number with the typed text and is logged 
   assert.ok(row.sentAt);
 });
 
-test('a provider error is logged as failed, and the request still succeeds', async () => {
+test('a temporary provider error is kept for another try, with the reason', async () => {
   fakeWhatsApp();
   answer = () => new Response('rate limited', { status: 429 });
   const r = await message(await makeLead());
   assert.strictEqual(r.status, 201);
-  assert.strictEqual(r.json.data.status, 'failed');
+  assert.strictEqual(r.json.data.status, 'retry');
   assert.match(r.json.data.note, /429/);
+  const row = await Outbox.findById(r.json.data.outbox_id).lean();
+  assert.strictEqual(row.attempts, 1);
+  assert.ok(row.nextAttemptAt > new Date(), 'the next try is in the future');
 });
 
-test('current behaviour: a failed message is never retried', async () => {
+test('a permanent provider error is logged as failed and not retried', async () => {
+  fakeWhatsApp();
+  answer = () => new Response('bad number', { status: 400 });
+  const r = await message(await makeLead());
+  assert.strictEqual(r.json.data.status, 'failed');
+  assert.match(r.json.data.note, /400/);
+});
+
+test('a message that failed temporarily is tried again once its time has come, then sent', async () => {
   fakeWhatsApp();
   answer = () => new Response('down', { status: 500 });
-  await queue();
-  assert.strictEqual((await notify.flushOutbox()).failed, 1);
-  answer = () => new Response('{}', { status: 200 });
-  assert.deepStrictEqual(await notify.flushOutbox(), { sent: 0, skipped: 0, failed: 0 });
-  assert.strictEqual(sent.length, 1);
+  const id = await queue();
+  assert.strictEqual((await notify.flushOutbox()).retry, 1);
+  const again = await notify.flushOutbox();
+  assert.strictEqual(again.processed, 0, 'not due yet, so not sent again');
+  await Outbox.updateOne({ _id: id }, { nextAttemptAt: new Date(Date.now() - 1000) });
+  answer = () => new Response(JSON.stringify({ messages: [{ id: 'wamid.123' }] }), { status: 200 });
+  const third = await notify.flushOutbox();
+  assert.strictEqual(third.sent, 1);
+  const row = await Outbox.findById(id).lean();
+  assert.strictEqual(row.status, 'sent');
+  assert.strictEqual(row.providerMessageId, 'wamid.123');
+  assert.strictEqual(row.attempts, 2);
+  assert.strictEqual(sent.length, 2);
 });
 
 test('a sent message is not sent again by a later run', async () => {
@@ -133,7 +152,7 @@ test('saved-search bot notifies once about a new match', async () => {
   assert.strictEqual(await Notification.countDocuments({ user: other._id, kind: 'new-listing' }), 1);
 });
 
-test('KNOWN DEFECT: price-drop alert reaches people who saved the listing', { todo: 'runPriceAlertBot reads the previous price with $arrayElemAt on a document' }, async () => {
+test('price-drop alert reaches people who saved the listing', async () => {
   await Favorite.create({ user: other._id, property: property._id });
   await PriceHistory.collection.insertMany([
     { property: property._id, price: 5000000, alerted: true, createdAt: new Date(Date.now() - 864e5) },
@@ -143,25 +162,25 @@ test('KNOWN DEFECT: price-drop alert reaches people who saved the listing', { to
   assert.strictEqual(await Notification.countDocuments({ user: other._id, kind: 'price-drop' }), 1);
 });
 
-test('KNOWN DEFECT: email can be delivered once SMTP is configured', { todo: 'nodemailer is not a dependency of the server' }, () => {
+test('email can be delivered once SMTP is configured', () => {
   assert.doesNotThrow(() => require.resolve('nodemailer'));
 });
 
-test('KNOWN DEFECT: the follow-up text names the listing and the advertiser', { todo: 'followupText reads property_title / agent_name, which the queries do not set' }, async () => {
+test('the follow-up text names the listing and the advertiser', async () => {
   await makeOld(await makeLead());
   const { drafted } = await notify.runFollowupBot({ dryRun: true });
   assert.match(drafted[0].body, /QA Lake View Flat/);
   assert.ok(drafted[0].body.includes(owner.name), drafted[0].body);
 });
 
-test('KNOWN DEFECT: the new-enquiry notice is linked to the listing', { todo: 'the route passes `property` where notify() reads `property_id`' }, async () => {
-  const r = await h.api('POST', '/bots/qualify', { body: { name: 'QA Visitor', phone: '9000000002', property_id: String(property._id) } });
+test('the new-enquiry notice is linked to the listing', async () => {
+  const r = await h.api('POST', '/bots/qualify', { body: { consent: true, name: 'QA Visitor', phone: '9000000002', property_id: String(property._id) } });
   assert.strictEqual(r.status, 201, r.text);
   const notice = await Notification.findOne({ user: owner._id }).lean();
   assert.strictEqual(String(notice.property), String(property._id));
 });
 
-test('KNOWN DEFECT: two delivery runs at once send a message once', { todo: 'flushOutbox does not claim a row before sending it' }, async () => {
+test('two delivery runs at once send a message once', async () => {
   fakeWhatsApp();
   answer = () => new Promise((resolve) => setTimeout(() => resolve(new Response('{}')), 100));
   await queue();
@@ -169,7 +188,7 @@ test('KNOWN DEFECT: two delivery runs at once send a message once', { todo: 'flu
   assert.strictEqual(sent.length, 1);
 });
 
-test('KNOWN LIMIT: a manual message is sent at once even with a backlog', { todo: '/bots/message flushes only the five oldest queued rows' }, async () => {
+test('a manual message is sent at once even with a backlog', async () => {
   fakeWhatsApp();
   for (let i = 0; i < 5; i += 1) await queue();
   const r = await message(await makeLead());

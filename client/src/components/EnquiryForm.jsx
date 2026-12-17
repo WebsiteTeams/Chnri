@@ -16,6 +16,7 @@ export default function EnquiryForm({
   messageLabel = 'Message',
   messagePlaceholder = 'I am interested. Please share more details and arrange a site visit.',
   prefill, // { text, at }: a message suggested by the page, e.g. a chosen package
+  channel = 'website', // 'microsite' when the form sits on one
 }) {
   const { user } = useAuth();
   const toast = useToast();
@@ -49,6 +50,7 @@ export default function EnquiryForm({
       await api.post('/leads', {
         ...form,
         consent,
+        channel,
         property_id: propertyId, project_id: projectId, service_id: serviceId, bank_auction_id: bankAuctionId,
       });
       setSent(true);

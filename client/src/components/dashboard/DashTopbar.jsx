@@ -48,7 +48,7 @@ export default function DashTopbar({ onMenuClick }) {
           {menu && (
             <div className="dropdown">
               <Link to="/dashboard" onClick={() => setMenu(false)}><Dashboard /> Dashboard</Link>
-              <Link to={`/profile/${user.id}`} onClick={() => setMenu(false)}><User /> Public Profile</Link>
+              {user.role !== 'telecaller' && <Link to={`/profile/${user.id}`} onClick={() => setMenu(false)}><User /> Public Profile</Link>}
               <Link to="/dashboard/profile" onClick={() => setMenu(false)}><Settings /> Account Settings</Link>
               <Link to="/" onClick={() => setMenu(false)}><ArrowRight /> View public site</Link>
               <hr />

@@ -36,6 +36,7 @@ export const ADMIN_LINKS: NavItem[] = [
   { label: 'Bank Auctions', to: '/dashboard/admin/bank-auctions' },
   { label: 'Plans & Subscriptions', to: '/dashboard/admin/subscriptions' },
   { label: 'Employees', to: '/dashboard/admin/employees' },
+  { label: 'Telecalling', to: '/dashboard/admin/telecalling' },
   { label: 'Manage Users', to: '/dashboard/admin/users' },
   { label: 'Manage Properties', to: '/dashboard/admin/properties' },
   { label: 'Agent Applications', to: '/dashboard/admin/agents' },

@@ -25,9 +25,9 @@ const dryRun = process.argv.includes('--dry');
 
     if (!dryRun) {
       const out = await notify.flushOutbox(200);
-      console.log(`  delivery     : ${out.sent} sent, ${out.skipped} skipped, ${out.failed} failed`);
+      console.log(`  delivery     : ${out.sent} sent, ${out.retry} to retry, ${out.skipped} skipped, ${out.failed} failed (${out.remaining} still waiting)`);
       if (out.skipped && !notify.smtpConfigured()) {
-        console.log('                 (email skipped — set SMTP_HOST / SMTP_USER / SMTP_PASS)');
+        console.log('                 (email skipped — set SMTP_HOST / SMTP_USER / SMTP_PASS, see .env.example)');
       }
       if (out.skipped && !notify.whatsappConfigured()) {
         console.log('                 (whatsapp skipped — set WHATSAPP_TOKEN / WHATSAPP_PHONE_ID)');

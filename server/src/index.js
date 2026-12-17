@@ -15,6 +15,7 @@ async function start() {
 
   // keeps bank auction statuses (upcoming, live, completed) in step with their dates
   if (process.env.NODE_ENV !== 'test') require('./services/bankAuction/lifecycle').startScheduler();
+  if (process.env.NODE_ENV !== 'test') require('./services/telecalling/assignment').startScheduler();
 
   app.listen(PORT, () => {
     console.log(`\n  API ready  →  http://localhost:${PORT}/api`);

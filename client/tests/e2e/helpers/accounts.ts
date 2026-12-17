@@ -6,6 +6,8 @@ import path from 'node:path';
 import { AUTH_DIR } from './env';
 
 export const PASSWORD = 'Test@123';
+// accounts the tests register themselves must meet the password policy (12+ characters, not common)
+export const FRESH_PASSWORD = 'Orchid&Lantern77';
 export const STAFF_PASSWORD = 'Staff@12345678';
 
 export type RoleKey =

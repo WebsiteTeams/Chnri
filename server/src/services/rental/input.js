@@ -10,7 +10,7 @@ const required = (max, message) => text(max).min(1, message);
 const optional = (max) => text(max).nullable().optional();
 const email = z.union([z.literal(''), z.string().trim().toLowerCase().email('Enter a valid email').max(160)]).nullable().optional();
 const phone = z.union([z.literal(''), z.string().trim().regex(/^[0-9+()\-\s]{7,20}$/, 'Enter a valid phone number')]).nullable().optional();
-const number = (min, max, message) => z.number({ invalid_type_error: message }).min(min, message).max(max, message);
+const number = (min, max, message) => z.number({ message }).min(min, message).max(max, message);
 const money = number(0, 100000000, 'Enter an amount of 0 or more').nullable().optional();
 const list = (max) => z.array(required(60, 'Remove the empty entry')).max(max).optional();
 const images = z.array(required(400, 'Remove the empty image')
@@ -37,7 +37,7 @@ const DETAIL_PATHS = {
 
 const property = z.object({
   name: required(160, 'Enter the property name'),
-  type: z.enum(models.PROPERTY_TYPES, { errorMap: () => ({ message: 'Choose the property type' }) }),
+  type: z.enum(models.PROPERTY_TYPES, { message: 'Choose the property type' }),
   description: optional(4000),
   address: z.object({
     line1: optional(255), locality: required(120, 'Enter the locality'), city: required(80, 'Enter the city'), state: optional(80),
@@ -57,7 +57,7 @@ const floor = z.object({
   name: optional(60), description: optional(500), status: z.enum(['active', 'inactive']).optional(),
 });
 
-const sharing = z.enum(models.SHARING, { errorMap: () => ({ message: 'Choose the sharing type' }) });
+const sharing = z.enum(models.SHARING, { message: 'Choose the sharing type' });
 const capacity = number(1, 40, 'A room holds 1 to 40 beds').int().optional();
 const roomFields = { category: optional(60), sharing, capacity, ac: z.boolean().optional(), facilities: list(30), rent: money, deposit: money };
 const room = z.object({ floor_id: objectId('Choose a floor'), number: required(20, 'Enter the room number'), ...roomFields, images, status: z.enum(['active', 'inactive']).optional() });
@@ -73,7 +73,7 @@ const bed = z.object({ number: required(20, 'Enter the bed number'), category: o
 const bedCount = z.object({ count: number(1, 40, 'Add 1 to 40 beds at a time').int() });
 const day = z.union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date')]).nullable().optional();
 const bedStatus = z.object({
-  status: z.enum(models.BED_STATUSES, { errorMap: () => ({ message: 'Choose a bed status' }) }),
+  status: z.enum(models.BED_STATUSES, { message: 'Choose a bed status' }),
   note: optional(300), available_from: day,
 });
 
@@ -85,7 +85,7 @@ const bulk = z.object({
 
 const invite = z.object({
   email: z.string().trim().toLowerCase().email('Enter their email address').max(160),
-  role: z.enum(models.STAFF_ROLES, { errorMap: () => ({ message: 'Choose a role' }) }),
+  role: z.enum(models.STAFF_ROLES, { message: 'Choose a role' }),
   all_properties: z.boolean().optional(),
   property_ids: z.array(objectId()).max(200).optional(),
 });

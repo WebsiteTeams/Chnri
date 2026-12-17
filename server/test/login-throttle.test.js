@@ -314,8 +314,8 @@ describe('scope and safety', () => {
     for (let i = 0; i < 40; i++) assert.equal((await api('GET', '/auth/me', { ip, token })).status, 200);
     assert.equal((await api('GET', '/properties/mine/list', { ip, token })).status, 200);
     const p = await h.makeProperty(user);
-    assert.equal((await api('POST', '/leads', { ip, body: { name: 'Visitor', phone: '7500000001', property_id: String(p._id) } })).status, 201);
-    assert.equal((await api('POST', '/auth/register', { ip, body: { name: 'New Person', email: 'new.person@test.local', phone: '7500000002', password: 'Fresh@12345', role: 'buyer' } })).status, 201);
+    assert.equal((await api('POST', '/leads', { ip, body: { consent: true, name: 'Visitor', phone: '7500000001', property_id: String(p._id) } })).status, 201);
+    assert.equal((await api('POST', '/auth/register', { ip, body: { name: 'New Person', email: 'new.person@test.local', phone: '7500000002', password: 'Fresh@Mango2026', role: 'buyer' } })).status, 201);
     const changed = await api('PUT', '/auth/password', { ip, token, body: { current_password: h.PASSWORD, new_password: 'Changed@12345' } });
     assert.equal(changed.status, 200);
     assert.equal((await api('GET', '/auth/me', { ip, token })).status, 401, 'password-change token invalidation still works');

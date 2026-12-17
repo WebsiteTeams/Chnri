@@ -61,7 +61,7 @@ const hotspotInput = z.object({
 }).passthrough();
 
 const sectionInput = z.object({
-  sectionType: z.enum(SECTION_TYPES, { errorMap: () => ({ message: 'Unknown section type' }) }),
+  sectionType: z.enum(SECTION_TYPES, { message: 'Unknown section type' }),
   // No .default() on purpose — omitted means "where it is in the list".
   sectionOrder: z.number().int().min(0).max(1000).optional(),
   isVisible: z.boolean().default(true),

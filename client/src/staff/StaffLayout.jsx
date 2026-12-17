@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { LogoMark } from '../components/Logo.jsx';
 import NotificationBell from '../components/NotificationBell.jsx';
 import { Avatar, PageLoader } from '../components/ui.jsx';
-import { PORTAL_LABEL } from '../utils/format.js';
+import { PORTAL_LABEL, ADMIN_TYPE, adminTitle, portalNoun } from '../utils/format.js';
 import {
   Dashboard, Users, Shield, Home, Inbox, Document, Settings, Logout, Menu, X, ChevronDown, Clock, CheckCircle,
 } from '../components/Icons.jsx';
@@ -49,15 +49,29 @@ export default function StaffLayout() {
   if (!isEmployee) return <Navigate to="/" replace />;
   if (locked && loc.pathname !== '/staff/profile') return <Navigate to="/staff/profile?first=1" replace />;
 
+  // Each kind of admin sees the pages for their own user types and nothing
+  // else; the server enforces the same limits whatever is linked here.
+  const has = (p) => managedPortals.includes(p);
+  const one = managedPortals.length === 1;
+  const noun = portalNoun(managedPortals);
+  const sells = has('owner') || has('agent') || has('builder'); // these list properties
   const links = [
     { to: '/staff', label: 'Dashboard', icon: Dashboard, end: true },
-    { to: '/staff/users', label: 'Assigned Users', icon: Users },
+    { to: '/staff/users', label: one ? noun : 'Assigned Users', icon: Users },
     { group: 'Verification' },
-    { to: '/staff/user-verification', label: 'User Verification', icon: Shield, count: counts.pendingApprovals },
-    { to: '/staff/properties-under-verification', label: 'Properties Under Verification', icon: Clock, count: counts.pendingProperties },
-    { to: '/staff/properties', label: 'Property Verification', icon: Home },
+    { to: '/staff/user-verification', label: one ? `New ${noun} Registrations` : 'User Verification', icon: Shield, count: counts.pendingApprovals },
+    ...(one && has('agent') ? [{ to: '/staff/agents', label: 'Agent Applications', icon: Document, count: counts.pendingAgentReview }] : []),
+    ...(one && has('builder') ? [
+      { to: '/staff/builders', label: 'Builder Applications', icon: Document, count: counts.pendingBuilderReview },
+      { to: '/staff/projects', label: 'Projects', icon: Home, count: counts.pendingProjectVerification },
+    ] : []),
+    ...(one && has('service') ? [{ to: '/staff/service-providers', label: 'Service Provider Applications', icon: Document, count: counts.pendingServiceReview }] : []),
+    ...(sells ? [
+      { to: '/staff/properties-under-verification', label: 'Properties Under Verification', icon: Clock, count: counts.pendingProperties },
+      { to: '/staff/properties', label: one ? `${PORTAL_LABEL[managedPortals[0]]} Properties` : 'Property Verification', icon: Home },
+    ] : []),
     { group: 'Activity' },
-    { to: '/staff/leads', label: 'Leads', icon: Inbox },
+    { to: '/staff/leads', label: one ? `${PORTAL_LABEL[managedPortals[0]]} Enquiries` : 'Leads', icon: Inbox },
     { to: '/staff/history', label: 'Approval History', icon: Document },
     { group: 'Account' },
     { to: '/staff/profile', label: 'Profile / Change Password', icon: Settings },
@@ -92,7 +106,7 @@ export default function StaffLayout() {
           <span className="tiny">You manage</span>
           <div className="row" style={{ gap: 5, flexWrap: 'wrap' }}>
             {managedPortals.length
-              ? managedPortals.map((p) => <span key={p} className="badge">{PORTAL_LABEL[p]}</span>)
+              ? managedPortals.map((p) => <span key={p} className="badge">{ADMIN_TYPE[p]}</span>)
               : <span className="tiny">No users assigned yet</span>}
           </div>
         </div>
@@ -102,7 +116,7 @@ export default function StaffLayout() {
         <header className="app-topbar">
           <div className="row" style={{ gap: 14 }}>
             <button type="button" className="app-menu-btn" onClick={() => setOpen(true)} aria-label="Open menu"><Menu /></button>
-            <h1 className="app-topbar-title">Employee Portal</h1>
+            <h1 className="app-topbar-title">{managedPortals.length === 1 ? `${adminTitle(managedPortals)} Portal` : 'Employee Portal'}</h1>
           </div>
           <div className="row" style={{ gap: 10 }}>
             {!locked && <NotificationBell />}
@@ -111,7 +125,7 @@ export default function StaffLayout() {
                 <Avatar src={user.avatar_url} name={user.name} />
                 <span className="usermenu-meta" style={{ textAlign: 'left' }}>
                   <span className="nm" style={{ display: 'block' }}>{user.name.split(' ')[0]}</span>
-                  <span className="rl">Employee</span>
+                  <span className="rl">{managedPortals.length === 1 ? adminTitle(managedPortals) : 'Employee'}</span>
                 </span>
                 <ChevronDown className="usermenu-caret" style={{ width: 15, height: 15, color: 'var(--muted)' }} />
               </button>

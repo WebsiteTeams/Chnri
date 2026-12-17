@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import logoImg from '../../assets/chrni.png';
+// The 671px original (135 KB) is never shown larger than 46px tall, so the page loads a 252px copy (about 3x the largest size
+// used, sharp on high-density screens). The original file is kept in assets/ as the source artwork.
+import logoImg from '../../assets/chrni-252.png';
 
 // Source artwork is a 671x372 wordmark — keep that aspect ratio so it
 // isn't squashed into the old square icon slot.

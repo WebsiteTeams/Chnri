@@ -24,7 +24,14 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
   const hasPublicProfile = ['owner', 'agent', 'builder', 'service'].includes(user.role);
   const portals = isAdmin ? ['owner', 'agent', 'builder', 'service'] : (user.scope_portals || user.managed_portals || []);
 
-  const menuLinks = isEmployee ? [] : [
+  const isTelecaller = user.role === 'telecaller';
+  const menuLinks = isEmployee ? [] : isTelecaller ? [
+    { to: '/dashboard/telecalling', label: 'My Workspace', icon: Dashboard, end: true },
+    { to: '/dashboard/telecalling/leads', label: 'My Leads', icon: Inbox },
+    { to: '/dashboard/telecalling/followups', label: 'Follow-ups', icon: Clock },
+    { to: '/dashboard/telecalling/calls', label: 'My Calls', icon: Document },
+    { to: '/dashboard/telecalling/performance', label: 'My Performance', icon: Chart },
+  ] : [
     { to: '/dashboard', label: 'Overview', icon: Dashboard, end: true },
     ...(canProperty ? [
       { to: '/dashboard/properties', label: 'My Properties', icon: Home },
@@ -59,6 +66,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
     ...(isAdmin ? [{ to: '/dashboard/admin/home-page', label: 'Home Page', icon: Home }] : []),
     ...(isAdmin ? [{ to: '/dashboard/admin/bank-auctions', label: 'Bank Auctions', icon: Document }, { to: '/dashboard/admin/subscriptions', label: 'Plans & Subscriptions', icon: Shield }] : []),
     ...(isAdmin ? [{ to: '/dashboard/admin/employees', label: 'Employees', icon: Users }] : []),
+    ...(isAdmin ? [{ to: '/dashboard/admin/telecalling', label: 'Telecalling', icon: Users }] : []),
     { to: '/dashboard/admin/users', label: isAdmin ? 'Manage Users' : 'Assigned Users', icon: Users },
     ...(portals.some((p) => p === 'owner' || p === 'agent' || p === 'builder')
       ? [{ to: '/dashboard/admin/properties', label: isAdmin ? 'Manage Properties' : 'Property Verification', icon: Home }] : []),

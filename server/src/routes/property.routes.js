@@ -1,4 +1,6 @@
 const router = require('express').Router();
+const { primaryClientOrigin } = require('../config/origins');
+const { publicProfile } = require('../middleware/rateLimits');
 const { z } = require('zod');
 const rateLimit = require('express-rate-limit');
 const Property = require('../models/Property');
@@ -135,7 +137,7 @@ function escapeHtml(s) {
 router.get('/share/:idOrSlug', asyncHandler(async (req, res) => {
   const key = req.params.idOrSlug;
   const byId = /^[0-9a-fA-F]{24}$/.test(key);
-  const clientOrigin = (process.env.CLIENT_URL || 'https://nri-nine.vercel.app').replace(/\/$/, '');
+  const clientOrigin = primaryClientOrigin() || '/';
 
   const property = await Property.findOne(byId ? { _id: key } : { slug: key })
     .populate({ path: 'user', select: 'name role companyName isVerified' })
@@ -273,7 +275,7 @@ router.get('/share/:idOrSlug', asyncHandler(async (req, res) => {
 </html>`);
 }));
 
-router.get('/:idOrSlug', optionalAuth, asyncHandler(async (req, res) => {
+router.get('/:idOrSlug', publicProfile, optionalAuth, asyncHandler(async (req, res) => {
   const key = req.params.idOrSlug;
   const byId = /^[0-9a-fA-F]{24}$/.test(key);
 
