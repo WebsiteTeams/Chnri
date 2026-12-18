@@ -2,6 +2,7 @@
 # Keep in step with DISALLOWED in server/src/services/seo.js (the API serves the same rules at /api/seo/robots.txt).
 User-agent: *
 Allow: /
+Allow: /community/article/
 Disallow: /dashboard
 Disallow: /staff
 Disallow: /login
@@ -12,5 +13,6 @@ Disallow: /account
 Disallow: /rentals
 Disallow: /embed/
 Disallow: /property-microsite
+Disallow: /community
 
 Sitemap: https://www.rnirealestate.com/sitemap.xml

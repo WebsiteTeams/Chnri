@@ -2097,7 +2097,7 @@ button.amenity.on { outline: 2px solid var(--brand-500); }
 .ba-stats li { display: grid; gap: 2px; }
 .ba-stats strong { font-size: 1.7rem; font-family: var(--font-head); color: var(--gold-400); line-height: 1.1; }
 .ba-stats span { font-size: .82rem; color: rgba(255, 255, 255, .72); }
-.ba-tabs { margin-bottom: 20px; }
+.ba-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .ba-layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 26px; align-items: start; }
 .ba-filters { position: sticky; top: calc(var(--nav-h, 72px) + 16px); display: grid; gap: 14px; }
 .ba-filters-title { font-size: 1rem; display: flex; align-items: center; gap: 8px; }
@@ -2105,18 +2105,49 @@ button.amenity.on { outline: 2px solid var(--brand-500); }
 .ba-filters-close, .ba-filters-open { display: none; }
 .ba-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .ba-note { margin-top: 28px; }
-.ba-card { display: flex; flex-direction: column; overflow: hidden; height: 100%; }
-.ba-card-media { position: relative; aspect-ratio: 16 / 10; background: var(--line-2); }
-.ba-card-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ba-card-body { display: flex; flex-direction: column; gap: 10px; padding: 16px; flex: 1; }
-.ba-card-body h3 { font-size: 1.02rem; line-height: 1.35; }
+.ba-card { position: relative; display: flex; flex-direction: column; overflow: hidden; height: 100%; }
+.ba-card:focus-within { box-shadow: 0 0 0 3px var(--brand-300); }
+.ba-card-media { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--line-2); }
+.ba-card-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .55s var(--ease); }
+.ba-card:hover .ba-card-media img { transform: scale(1.06); }
+.ba-card-media::after { content: ''; position: absolute; inset: auto 0 0; height: 45%; background: linear-gradient(transparent, rgba(7, 27, 51, .6)); pointer-events: none; }
+.ba-is-completed .ba-card-media img, .ba-is-expired .ba-card-media img, .ba-is-cancelled .ba-card-media img { filter: grayscale(.85); }
+.ba-card-tags { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; z-index: 1; }
+.ba-card-left, .ba-card-photos { position: absolute; bottom: 10px; z-index: 1; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: var(--r-full); font-size: .74rem; font-weight: 700; }
+.ba-card-left { left: 12px; background: #fff; color: var(--orange-700); }
+.ba-card-photos { right: 12px; background: rgba(7, 27, 51, .65); color: #fff; }
+.ba-card-left svg, .ba-card-photos svg, .ba-card-bank svg, .ba-card-loc svg, .ba-card-meta svg { width: 14px; height: 14px; flex: none; }
+.ba-card-body { display: flex; flex-direction: column; gap: 9px; padding: 14px 16px 16px; flex: 1; }
+.ba-card-bank { display: flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--navy-600); min-width: 0; }
+.ba-card-bank span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ba-card-body h3 { font-size: 1.02rem; line-height: 1.35; min-height: 2.7em; }
 .ba-card-link { color: inherit; }
-.ba-card-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
-.ba-card { position: relative; }
-.ba-card .btn { position: relative; z-index: 2; margin-top: auto; }
-.ba-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 0; }
-.ba-facts dt { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-.ba-facts dd { margin: 2px 0 0; font-size: .86rem; font-weight: 600; }
+.ba-card-link::after { content: ''; position: absolute; inset: 0; z-index: 2; }
+.ba-card-loc { display: flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--muted); }
+.ba-card-loc svg { color: var(--orange-500); }
+.ba-card-price { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--r); background: var(--brand-100); }
+.ba-card-price dt { font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ba-card-price dd { margin: 0; font-weight: 700; font-size: .92rem; }
+.ba-card-price > div:last-child { text-align: right; }
+.ba-card-price .ba-card-amount { font-family: var(--font-head); font-size: 1.35rem; line-height: 1.2; color: var(--brand-700); }
+.ba-card-meta { display: grid; gap: 6px; margin: 0; }
+.ba-card-meta > div { display: flex; justify-content: space-between; gap: 10px; font-size: .8rem; }
+.ba-card-meta dt { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.ba-card-meta dd { margin: 0; font-weight: 600; text-align: right; }
+.ba-card-btn { margin-top: auto; position: relative; z-index: 3; }
+.ba-card:hover .ba-card-btn { background: var(--navy-800); border-color: var(--navy-800); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ba-card:hover .ba-card-media img { transform: none; } }
+
+/* the list page */
+.ba-hero-list { position: relative; padding: 44px 0 34px; }
+.ba-hero-list .ba-search { box-shadow: 0 18px 40px rgba(7, 27, 51, .28); }
+.ba-hero-list .ba-stats li { padding: 12px 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--r); background: rgba(255, 255, 255, .08); }
+.ba-segment { display: inline-flex; max-width: 100%; overflow-x: auto; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--surface); }
+.ba-segment button { padding: 8px 18px; border-radius: var(--r-full); font-size: .86rem; font-weight: 600; white-space: nowrap; color: var(--ink-2); }
+.ba-segment button.on { background: var(--navy-800); color: #fff; }
+.ba-cats { margin-bottom: 20px; }
+.ba-toolbar { gap: 12px; margin-bottom: 18px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.ba-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 .ba-detail { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 26px; align-items: start; }
 .ba-main { display: grid; gap: 20px; min-width: 0; }
 .ba-side { position: sticky; top: calc(var(--nav-h, 72px) + 16px); display: grid; gap: 18px; }
@@ -2203,6 +2234,11 @@ button.amenity.on { outline: 2px solid var(--brand-500); }
 .ba-filters .select, .ba-filters .input { width: 100%; min-width: 0; box-sizing: border-box; height: 42px; padding-top: 0; padding-bottom: 0; font-size: .9rem; }
 .ba-filters .row { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
 .ba-filters .btn-block { margin-top: 2px; }
+/* on a wide screen the panel stays put and scrolls by itself, its title always in sight */
+@media (min-width: 981px) {
+  .ba-filters { max-height: calc(100vh - var(--nav-h) - 32px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; align-content: start; grid-auto-rows: max-content; }
+  .ba-filters-head { position: sticky; top: -18px; z-index: 1; margin: -18px -18px 0; padding: 16px 18px 12px; background: var(--surface); }
+}
 .ba-sort { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .ba-sort .select { width: auto; min-width: 180px; }
 @media (max-width: 980px) {
@@ -2210,10 +2246,7 @@ button.amenity.on { outline: 2px solid var(--brand-500); }
   .ba-filters-head { position: sticky; top: -18px; background: var(--surface, #fff); margin: -18px -18px 0; padding: 16px 18px 12px; z-index: 1; }
 }
 @media (max-width: 520px) { .ba-sort { width: 100%; } .ba-sort .select { flex: 1; } }
-.ba-card-media { overflow: hidden; }
-.ba-card-media img { position: absolute; inset: 0; }
 .ba-filters-head .link-btn { color: var(--green, #1a9d2b); font-weight: 600; }
-.ba-facts dd svg { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px; }
 @media (max-width: 980px) {
   .ba-layout { grid-template-columns: minmax(0, 1fr); }
   .ba-results { min-width: 0; }

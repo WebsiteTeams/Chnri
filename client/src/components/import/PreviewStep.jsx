@@ -4,6 +4,9 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Modal, Notice } from '../ui.jsx';
 import { bhkMixText, download } from '../../utils/bulkImport.js';
 import { TYPE_LABEL, PURPOSE_LABEL, rupees } from '../../utils/format.js';
+import ZipSummary, { RecordFiles } from './ZipSummary.jsx';
+import TwoUploads from './TwoUploads.jsx';
+import { WORKBOOK } from './UploadStep.jsx';
 
 const STATE = { valid: ['Ready', 'badge-green'], invalid: ['Has errors', 'badge-red'], duplicate: ['Already listed', 'badge-amber'] };
 
@@ -44,6 +47,7 @@ function Group({ group, issues, open, onToggle }) {
         <div className="bi-group-body bi-enter">
           <p className="tiny muted">{group.media} media row(s) · {group.documents} document row(s){group.bhk_mix.length ? ` · ${bhkMixText(group.bhk_mix)}` : ''}</p>
           <Issues list={issues} />
+          <RecordFiles files={group.files} />
           {group.units.length > 0 && (
             <div className="table-wrap">
               <table className="tbl bi-tbl">
@@ -70,7 +74,7 @@ function Group({ group, issues, open, onToggle }) {
 }
 
 /** What the workbook holds, what is wrong with it, and the confirmation. */
-export default function PreviewStep({ batch, onConfirmed, onRestart }) {
+export default function PreviewStep({ batch, onConfirmed, onRestart, onChecked }) {
   const toast = useToast();
   const t = batch.totals;
   const [filter, setFilter] = useState('all');
@@ -107,6 +111,7 @@ export default function PreviewStep({ batch, onConfirmed, onRestart }) {
 
   return (
     <div className="stack bi-enter">
+      <h4>Excel validation</h4>
       <div className="bi-cards">
         {cards.map(([label, value, tone]) => <div key={label} className={`card bi-card ${tone || ''}`} data-card={label}><b>{value}</b><span>{label}</span></div>)}
       </div>
@@ -119,6 +124,16 @@ export default function PreviewStep({ batch, onConfirmed, onRestart }) {
         </Notice>
       )}
 
+      <ZipSummary zip={batch.zip} name={batch.zip_name} size={batch.zip_size} />
+
+      <details className="card card-p" data-replace>
+        <summary className="strong small">Replace the Excel or ZIP file and check again</summary>
+        <p className="tiny muted mt-1">Choose only what you changed; the other file is kept.</p>
+        <div className="mt-2">
+          <TwoUploads sheet={WORKBOOK} url={`/property-imports/${batch.id}/sources`} method="put" replace submitLabel="Check again" onDone={onChecked} />
+        </div>
+      </details>
+
       <div className="row-between">
         <div className="pills">
           {[['all', 'All'], ['valid', 'Ready'], ['invalid', 'Errors'], ['duplicate', 'Already listed']].map(([k, label]) => (
@@ -129,7 +144,7 @@ export default function PreviewStep({ batch, onConfirmed, onRestart }) {
         </div>
         <div className="row wrap">
           {batch.issues.length > 0 && <button type="button" className="btn btn-xs btn-outline" onClick={() => download(api, `/property-imports/${batch.id}/errors`, 'import-errors.xlsx').catch(() => toast.error('The report could not be downloaded'))}>Download error report</button>}
-          <button type="button" className="btn btn-xs btn-outline" onClick={onRestart}>Upload corrected workbook</button>
+          <button type="button" className="btn btn-xs btn-outline" onClick={onRestart}>Start again</button>
         </div>
       </div>
 

@@ -127,6 +127,7 @@ const docSchema = new Schema({
   publicApproved: { type: Boolean, default: false },
   fileKey: text(200, { required: true }), iv: { type: String, required: true }, authTag: { type: String, required: true },
   originalName: text(200), mimeType: text(80), sizeBytes: Number,
+  description: text(300), // private, like the file
   uploadedBy: ref('User'),
 }, { timestamps: true });
 docSchema.index({ listing: 1, kind: 1, current: 1 });

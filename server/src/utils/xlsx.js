@@ -359,4 +359,4 @@ function writeWorkbook(sheets) {
   ]);
 }
 
-module.exports = { readWorkbook, writeWorkbook, zip, LIMITS };
+module.exports = { readWorkbook, writeWorkbook, zip, crc32, LIMITS };

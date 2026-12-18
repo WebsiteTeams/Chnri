@@ -65,7 +65,7 @@ export default function BankAuctionImport() {
       <div className="row-between wrap" style={{ gap: 10 }}>
         <div>
           <h2>Bulk import bank auctions</h2>
-          <p className="muted small mt-1">Add many bank auction properties from one Excel or CSV file. Every listing is verified by RNI before it is public.</p>
+          <p className="muted small mt-1">Add many bank auction properties from one Excel or CSV file and a ZIP of their pictures and documents. Every listing is verified by RNI before it is public.</p>
         </div>
         <Link to="/dashboard/bank-auction-imports" className="btn btn-outline btn-sm">Import history</Link>
       </div>
@@ -82,7 +82,7 @@ export default function BankAuctionImport() {
       {current?.status === 'uploaded' && <MappingStep key={`m${current.id}`} batch={current} onMapped={(b) => show(b, 'preview')} onDiscard={discard} />}
       {current?.status === 'validated' && phase === 'map' && <MappingStep key={`m${current.id}`} batch={current} onMapped={(b) => show(b, 'preview')} onDiscard={discard} />}
       {current?.status === 'validated' && phase !== 'map' && phase !== 'confirm' && (
-        <PreviewStep key={current.id} batch={current} onTotals={() => load()} onContinue={() => setPhase('confirm')} onChangeColumns={() => setPhase('map')} />
+        <PreviewStep key={current.id} batch={current} onTotals={() => load()} onContinue={() => setPhase('confirm')} onChangeColumns={() => setPhase('map')} onReplaced={(b) => show(b, b.status === 'uploaded' ? 'map' : 'preview')} />
       )}
       {current?.status === 'validated' && phase === 'confirm' && <ConfirmStep batch={current} onBack={() => setPhase('preview')} onStarted={(b) => show(b)} />}
       {current && ['processing', 'completed', 'partial', 'failed'].includes(current.status) && (

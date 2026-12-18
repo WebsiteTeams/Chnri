@@ -8,9 +8,18 @@
 //    back if the listing could not be saved;
 //  - every listing is saved awaiting verification and unpublished: nothing here
 //    publishes or approves anything.
+const crypto = require('crypto');
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
 const mongoose = require('mongoose');
 const { BankAuctionImport, BankAuctionImportRow } = require('../../models/BankAuctionImport');
-const { BankAuctionProperty } = require('../../models/BankAuction');
+const { BankAuctionProperty, AuctionDocument } = require('../../models/BankAuction');
+const store = require('../../utils/fileStore');
+const { saveDocument } = require('../../utils/fileCrypto');
+const { openArchive } = require('../importArchive/zip');
+const originals = require('../importArchive/originals');
+const { baseName } = require('../importArchive/match');
 const subscription = require('../subscription');
 const input = require('../bankAuction/input');
 const wf = require('../bankAuction/workflow');
@@ -26,7 +35,50 @@ const SUBMITTER_BY_ROLE = { owner: 'PROPERTY_OWNER', builder: 'PROPERTY_OWNER', 
 const refusal = (e) => (e.code === 'QUOTA_EXHAUSTED' ? 'Your plan has no Bank Auction listings left. Retry after adding quota.'
   : e.status === 403 && e.message ? e.message : null);
 
-async function importRow(rowId, batch, user) {
+const EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+
+const removeImages = (urls) => Promise.all(urls.map((url) => store.remove(store.PUBLIC_IMAGES, url.split('/uploads/')[1]).catch(() => {})));
+
+async function removeDocuments(where) {
+  const docs = await AuctionDocument.find(where).select('fileKey').lean();
+  for (const d of docs) await store.remove(store.PRIVATE_DOCUMENTS, d.fileKey).catch(() => {});
+  await AuctionDocument.deleteMany(where);
+}
+
+/** A row's pictures and documents go into storage before the listing that names them is saved. */
+async function storeFiles(row, listingId, user, zip) {
+  const out = { images: [], documentIds: [], kinds: [] };
+  const versions = {};
+  try {
+    for (const item of row.files || []) {
+      const file = zip.files.get(item.path);
+      if (!file?.disk) throw new Error(`"${item.name}" is not usable in the ZIP`);
+      const data = await fs.readFile(file.disk);
+      if (item.kind === 'image') {
+        const name = `${Date.now()}-${crypto.randomBytes(12).toString('hex')}${EXT[file.type]}`;
+        await store.put(store.PUBLIC_IMAGES, name, data, file.type);
+        out.images.push(`${zip.base}/uploads/${name}`);
+        continue;
+      }
+      const sealed = await saveDocument(data);
+      versions[item.docKind] = (versions[item.docKind] || 0) + 1;
+      const doc = await AuctionDocument.create({
+        listing: listingId, kind: item.docKind, version: versions[item.docKind], current: true, ...sealed,
+        originalName: baseName(item.path).slice(0, 200), mimeType: file.type, sizeBytes: data.length,
+        description: item.description || undefined, uploadedBy: user._id,
+      }).catch(async (e) => { await store.remove(store.PRIVATE_DOCUMENTS, sealed.fileKey).catch(() => {}); throw e; });
+      out.documentIds.push(doc._id);
+      out.kinds.push(item.docKind);
+    }
+    return out;
+  } catch (e) {
+    await removeImages(out.images);
+    await removeDocuments({ _id: { $in: out.documentIds } });
+    throw e;
+  }
+}
+
+async function importRow(rowId, batch, user, zip = null) {
   const claimed = await BankAuctionImportRow.findOneAndUpdate(
     { _id: rowId, status: { $in: ['valid', 'failed'] } },
     { $set: { status: 'importing', message: undefined } }, { new: true },
@@ -52,7 +104,12 @@ async function importRow(rowId, batch, user) {
   try { reservation = await subscription.reserveQuota(user, listingId); } catch (e) {
     await done({ status: 'failed', message: refusal(e) || `Could not use a listing from your plan: ${e.message}` }); return 'failed';
   }
+  let stored = { images: [], documentIds: [], kinds: [] };
   try {
+    if (zip) {
+      await removeDocuments({ listing: listingId }); // left by a run that stopped before saving the listing
+      stored = await storeFiles(claimed, listingId, user, zip);
+    }
     const now = new Date();
     const l = new BankAuctionProperty({
       _id: listingId, submittedBy: user._id, publicationStatus: 'UNPUBLISHED', verificationStatus: 'PENDING', submittedAt: now, dedupeKey: v.dedupeKey,
@@ -68,13 +125,23 @@ async function importRow(rowId, batch, user) {
       batch: batch._id, reference: batch.reference, row: claimed.row, documentUrls: v.meta.documentUrls, imageFiles: v.meta.imageFiles, notes: v.meta.notes,
       inspectionTime: v.meta.inspectionTime, contactPerson: v.meta.contactPerson, contactNumber: v.meta.contactNumber, contactEmail: v.meta.contactEmail,
     });
+    const named = (claimed.files || []).filter((x) => x.kind === 'image').map((x) => x.name.slice(0, 120));
+    if (zip && named.length) {
+      l.set('importMeta.imageFiles', named);
+      l.set('importMeta.imageFilesDone', named);
+      l.set('property.images', [...stored.images, ...(v.patch.property?.images || [])]);
+    }
     applyDates(l);
     if (l.bank?.name) l.bank.bank = await wf.upsertBank(l.bank.name);
     await l.save();
     await wf.logAction(l, user, 'IMPORTED', { to: 'PENDING', note: `Imported from ${batch.reference}, row ${claimed.row}. Waiting for verification.` });
+    for (const kind of stored.kinds) await wf.logAction(l, user, 'DOCUMENT_UPLOADED', { note: kind });
     await done({ status: 'imported', listing: l._id, importedAt: new Date(), message: undefined });
     return 'imported';
   } catch (e) {
+    // only what this attempt stored: a listing saved by another run keeps its own files
+    await removeImages(stored.images);
+    await removeDocuments({ _id: { $in: stored.documentIds } });
     if (e.code === 11000 && /importMeta/.test(e.message)) { // saved by a run that just crashed
       const same = await BankAuctionProperty.findOne({ 'importMeta.batch': batch._id, 'importMeta.row': claimed.row }).select('_id').lean();
       if (same) { await done({ status: 'imported', listing: same._id, importedAt: new Date() }); return 'imported'; }
@@ -86,15 +153,30 @@ async function importRow(rowId, batch, user) {
   }
 }
 
+/** The batch's ZIP, restored and unpacked again; null for a batch that never had one. */
+async function openBatchZip(batch, base) {
+  if (!batch.originals?.zip) return null;
+  const temp = path.join(os.tmpdir(), `rni-run-${crypto.randomBytes(12).toString('hex')}.zip`);
+  try {
+    await originals.restore(batch.originals.zip, temp);
+    const archive = await openArchive(temp);
+    return { base, files: new Map(archive.files.map((f) => [f.path, f])), dispose: archive.dispose };
+  } finally {
+    await fs.rm(temp, { force: true });
+  }
+}
+
 /** Imports every valid or previously failed row of a batch, a chunk at a time. Never throws for a bad row. */
-async function run(batchId, user) {
+async function run(batchId, user, base) {
   const batch = await BankAuctionImport.findById(batchId);
+  const zip = await openBatchZip(batch, base);
   const ids = (await BankAuctionImportRow.find({ batch: batchId, status: { $in: ['valid', 'failed'] } }).sort({ row: 1 }).select('_id').lean()).map((r) => r._id);
   let processed = 0;
   for (let i = 0; i < ids.length; i += CHUNK) {
-    for (const id of ids.slice(i, i + CHUNK)) { await importRow(id, batch, user); processed += 1; }
+    for (const id of ids.slice(i, i + CHUNK)) { await importRow(id, batch, user, zip); processed += 1; }
     await BankAuctionImport.updateOne({ _id: batchId }, { $set: { processed, heartbeatAt: new Date() } });
   }
+  await zip?.dispose();
   const totals = await totalsOf(batchId);
   const status = totals.failed === 0 && totals.valid === 0 ? 'completed' : totals.imported ? 'partial' : 'failed';
   await BankAuctionImport.updateOne({ _id: batchId }, { $set: { status, completedAt: new Date(), heartbeatAt: new Date() } });

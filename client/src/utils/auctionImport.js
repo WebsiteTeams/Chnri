@@ -11,6 +11,8 @@ export function fileProblem(file) {
   return '';
 }
 
+export const SHEET_FILE = { title: 'Excel or CSV file', hint: '.xlsx or .csv · up to 5 MB · 500 rows', accept: '.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', problem: fileProblem };
+
 export const BATCH_STATUS = {
   uploaded: ['Columns to match', 'badge-outline'], validated: ['Checked, not imported', 'badge-outline'], processing: ['Importing', 'badge-blue'],
   completed: ['Completed', 'badge-green'], partial: ['Partly imported', 'badge-amber'], failed: ['Failed', 'badge-red'], cancelled: ['Discarded', 'badge-outline'],

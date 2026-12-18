@@ -5,6 +5,7 @@ import { useToast } from '../../../context/ToastContext.jsx';
 import { Empty, LoadError, Pagination, PageLoader } from '../../../components/ui.jsx';
 import { Document } from '../../../components/Icons.jsx';
 import { download } from '../../../utils/bulkImport.js';
+import ZipSummary from '../../../components/import/ZipSummary.jsx';
 import { BATCH_STATUS, FILTERS, ROW_STATUS, rupees } from '../../../utils/auctionImport.js';
 import { VERIFICATION_STATUS } from '../../../utils/bankAuction.js';
 
@@ -80,6 +81,7 @@ function Detail({ id }) {
   if (!batch) return <PageLoader label="Loading import…" />;
   const t = batch.totals;
   const get = () => download(api, `/admin/bank-auctions/imports/${id}/report?format=xlsx`, `${batch.reference}-report.xlsx`).catch(() => toast.error('The report could not be downloaded'));
+  const original = (kind, name) => download(api, `/admin/bank-auctions/imports/${id}/originals/${kind}`, name).catch(() => toast.error('The file could not be downloaded'));
   const filters = [...FILTERS, ['imported', 'Imported'], ['failed', 'Failed']];
 
   return (
@@ -93,6 +95,8 @@ function Detail({ id }) {
         <div className="row wrap" style={{ gap: 8 }}>
           <Status set={BATCH_STATUS} value={batch.status} />
           <button type="button" className="btn btn-outline btn-sm" onClick={get}>Download full report</button>
+          {batch.originalsKept && <button type="button" className="btn btn-outline btn-sm" onClick={() => original('excel', batch.fileName)}>Uploaded sheet</button>}
+          {batch.originalsKept && <button type="button" className="btn btn-outline btn-sm" onClick={() => original('zip', batch.zipName)}>Uploaded ZIP</button>}
           <Link to="/dashboard/admin/bank-auctions?imported=1" className="btn btn-dark btn-sm">Review imported listings</Link>
         </div>
       </div>
@@ -105,6 +109,8 @@ function Detail({ id }) {
         <div className="card bi-card bad"><b>{t.failed}</b><span>Failed</span></div>
         {Object.entries(batch.verification || {}).map(([k, n]) => <div key={k} className="card bi-card"><b>{n}</b><span>{(VERIFICATION_STATUS[k] || [k])[0]}</span></div>)}
       </div>
+
+      <ZipSummary zip={batch.zip} name={batch.zipName} size={batch.zipSize} />
 
       <div className="pills">
         {filters.map(([k, label]) => <button key={k} className={`pill ${filter === k ? 'on' : ''}`} aria-pressed={filter === k} onClick={() => { setFilter(k); setPage(1); }}>{label}</button>)}

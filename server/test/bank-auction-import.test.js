@@ -31,9 +31,15 @@ const rowOf = (over = {}) => {
 const rawCsv = (rows) => Buffer.from(`${rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\r\n')}\r\n`, 'utf8');
 const csv = (rows, head = HEAD) => rawCsv([head, ...rows]);
 const xlsx = (rows, head = HEAD) => writeWorkbook([{ name: 'Auctions', rows: [head, ...rows] }]);
-const send = (token, bytes, name, mime = 'text/csv') => api('POST', '/bank-auction-imports', { token, body: h.fileForm('file', bytes, mime, name) });
+// a ZIP holding every picture the rows name in their "Image Files" column
+const zipFor = (rows = [], head = HEAD) => {
+  const at = head.indexOf('Image Files');
+  const names = new Set(at < 0 ? [] : rows.flatMap((r) => String(r[at]).split(';').map((n) => n.trim())));
+  return h.zipOf([...names].filter((n) => /^[\w .-]+\.(jpe?g|png|webp)$/i.test(n)).map((n) => [`media/${n}`, h.bytesFor(n)]));
+};
+const send = (token, bytes, name, mime = 'text/csv', zip = zipFor()) => api('POST', '/bank-auction-imports', { token, body: h.importForm(bytes, mime, name, zip) });
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const upload = async (token, rows, { name = 'auctions.csv', head } = {}) => ok(await send(token, name.endsWith('.xlsx') ? xlsx(rows, head) : csv(rows, head), name, name.endsWith('.xlsx') ? XLSX_MIME : 'text/csv'), 201).data;
+const upload = async (token, rows, { name = 'auctions.csv', head } = {}) => ok(await send(token, name.endsWith('.xlsx') ? xlsx(rows, head) : csv(rows, head), name, name.endsWith('.xlsx') ? XLSX_MIME : 'text/csv', zipFor(rows, head || HEAD)), 201).data;
 const rowsOf = async (token, id, filter = 'all') => ok(await api('GET', `/bank-auction-imports/${id}/rows?filter=${filter}&limit=100`, { token }));
 const confirm = (token, id) => api('POST', `/bank-auction-imports/${id}/confirm`, { token, body: { confirm: true, declared: true } });
 const finish = async (token, id) => {
@@ -68,7 +74,7 @@ describe('templates and permissions', () => {
     const x = await fetch(`${h.baseUrl()}/bank-auction-imports/template`, { headers: { Authorization: `Bearer ${t.owner}`, 'X-Forwarded-For': '10.0.0.1' } });
     assert.equal(x.status, 200);
     const book = readWorkbook(Buffer.from(await x.arrayBuffer()));
-    assert.deepEqual([...book.keys()], ['Instructions', 'Field guide', 'Auctions', 'Example']);
+    assert.deepEqual([...book.keys()], ['Instructions', 'Field guide', 'Auctions', 'Media', 'Documents', 'Example']);
     assert.equal(book.get('Auctions')[0].cells.length, fields.FIELDS.length);
     assert.equal(book.get('Example').length, 2);
     const c = await fetch(`${h.baseUrl()}/bank-auction-imports/template?format=csv`, { headers: { Authorization: `Bearer ${t.owner}`, 'X-Forwarded-For': '10.0.0.1' } });
@@ -321,7 +327,11 @@ describe('importing', () => {
 describe('pictures', () => {
   const JPG = h.JPEG; const PNG = h.PNG;
   const photo = (token, id, row, name, bytes = JPG, mime = 'image/jpeg') => api('POST', `/bank-auction-imports/${id}/images`, { token, body: h.fileForm('file', bytes, mime, name, { row: String(row) }) });
-  let owner; let tok; let batch; let listings;
+  let owner; let tok; let batch; let listings; let fromZip;
+  // a listing as an import made it before ZIPs: its pictures still to be uploaded by hand
+  const awaitPictures = (l) => BankAuctionProperty.updateOne({ _id: l._id }, {
+    $set: { 'property.images': l.property.images.filter((u) => !u.includes('/uploads/')) }, $unset: { 'importMeta.imageFilesDone': 1 },
+  });
   before(async () => {
     owner = await h.makeUser('owner'); await sub(owner, 10); tok = await h.login(owner);
     batch = await upload(tok, [
@@ -331,11 +341,16 @@ describe('pictures', () => {
     ]);
     ok(await confirm(tok, batch.id), 202);
     await finish(tok, batch.id);
+    fromZip = await BankAuctionProperty.find({ submittedBy: owner._id }).sort({ 'importMeta.row': 1 }).lean();
+    await awaitPictures(fromZip[0]);
     listings = await BankAuctionProperty.find({ submittedBy: owner._id }).sort({ 'importMeta.row': 1 }).lean();
   });
 
   test('image links are checked and saved with the listing; bad links and file names are refused row by row', async () => {
     assert.equal(batch.totals.invalid, 4); assert.equal(batch.totals.valid, 2);
+    assert.equal(fromZip[0].property.images.length, 4, 'the ZIP pictures and the two links');
+    assert.match(fromZip[0].property.images[0], /\/uploads\/\d+-[0-9a-f]{24}\.jpg$/);
+    assert.deepEqual(fromZip[0].importMeta.imageFilesDone, ['front.jpg', 'Hall View.PNG']);
     assert.deepEqual(listings[0].property.images, ['https://images.example.org/a.jpg', 'https://images.example.org/b.png']);
     assert.deepEqual(listings[0].importMeta.imageFiles, ['front.jpg', 'Hall View.PNG']);
     assert.equal(listings[1].property.images.length, 0);
@@ -366,7 +381,9 @@ describe('pictures', () => {
     const odd = await h.makeUser('owner'); await sub(odd, 5); const ot = await h.login(odd);
     assert.equal((await photo(ot, batch.id, row, 'front.jpg')).status, 404, 'someone else\'s batch');
     const b2 = await upload(tok, [rowOf({ image_files: 'x.jpg' })]); ok(await confirm(tok, b2.id), 202); await finish(tok, b2.id);
-    const r2 = (await BankAuctionProperty.findOne({ 'importMeta.batch': b2.id }).lean()).importMeta.row;
+    const made = await BankAuctionProperty.findOne({ 'importMeta.batch': b2.id }).lean();
+    const r2 = made.importMeta.row;
+    await awaitPictures(made);
     const fake = await photo(tok, b2.id, r2, 'x.jpg', Buffer.from('this is plainly not a picture at all'), 'image/jpeg');
     assert.equal(fake.status, 400); assert.match(fake.json.message, /not a JPG, PNG or WEBP/);
     const l2 = await BankAuctionProperty.findOne({ 'importMeta.batch': b2.id }).lean();

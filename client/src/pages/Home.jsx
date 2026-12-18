@@ -6,6 +6,7 @@ import SearchBot from '../components/SearchBot.jsx';
 import RoleTabs, { ROLES, roleInfo } from '../components/RoleTabs.jsx';
 import PropertyCard from '../components/PropertyCard.jsx';
 import ProjectCard from '../components/ProjectCard.jsx';
+import BankAuctionCard from '../components/BankAuctionCard.jsx';
 import AgentCard from '../components/AgentCard.jsx';
 import ServiceCard from '../components/ServiceCard.jsx';
 import { LoadError, SkeletonGrid } from '../components/ui.jsx';
@@ -64,6 +65,7 @@ export default function Home() {
   const { isAuthed } = useAuth();
   const [stats, setStats] = useState(null);
   const [featured, setFeatured] = useState(null);
+  const [auctions, setAuctions] = useState(null);
   const [showcase, setShowcase] = useState(null);
   const [showcaseFailed, setShowcaseFailed] = useState(false);
   const [agents, setAgents] = useState(null);
@@ -86,6 +88,9 @@ export default function Home() {
     api.get('/properties', { params: { featured: 'true', limit: 8 } })
       .then((r) => setFeatured(r.data.data)).catch(() => setFeatured([]));
     loadShowcase();
+    // the ten most recently published auctions that are still upcoming or live
+    api.get('/public/bank-auctions', { params: { sort: 'newest', limit: 10 } })
+      .then((r) => setAuctions(r.data.data)).catch(() => setAuctions([]));
     api.get('/users', { params: { role: 'agent', limit: 4 } })
       .then((r) => setAgents(r.data.data)).catch(() => setAgents([]));
     api.get('/services', { params: { limit: 4 } })
@@ -124,46 +129,7 @@ export default function Home() {
       <SearchBot />
 
       {/* ------------------------------------------------ role selector */}
-      <section className="section-sm" style={{ marginTop: -46, position: 'relative', zIndex: 5 }}>
-        <div className="container">
-          <div className="card card-p" style={{ boxShadow: 'var(--sh-lg)' }}>
-            <div className="row-between mb-3">
-              <div>
-                <span className="eyebrow">Get started</span>
-                <h3>Who are you posting as?</h3>
-              </div>
-              <span className="badge badge-gold">Free to list</span>
-            </div>
-
-            <RoleTabs value={role} onChange={setRole} />
-
-            <div className="row-between mt-3" style={{ alignItems: 'flex-start', gap: 26 }}>
-              <div style={{ flex: '1 1 340px' }}>
-                <h4>{info.title}</h4>
-                <p className="muted small mt-1">{info.blurb}</p>
-                <ul className="row mt-2" style={{ gap: 18, flexWrap: 'wrap' }}>
-                  {info.perks.map((perk) => (
-                    <li key={perk} className="row small" style={{ gap: 7 }}>
-                      <Check style={{ width: 15, height: 15, color: 'var(--green)' }} /> {perk}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="row" style={{ gap: 10 }}>
-                <button className="btn btn-primary"
-                        onClick={() => nav(isAuthed ? '/dashboard' : `/register?role=${role}`)}>
-                  {isAuthed ? 'Go to dashboard' : `Register as ${info.label}`} <ArrowRight />
-                </button>
-                {!isAuthed && (
-                  <button className="btn btn-outline" onClick={() => nav(`/login?role=${role}`)}>
-                    Login
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+     
 
       {/* -------------------------------------------- featured listings */}
       <section className="section">
@@ -182,6 +148,25 @@ export default function Home() {
               {featured.map((p) => <PropertyCard key={p.id} property={p} />)}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* ------------------------------------------ bank auction properties */}
+      <section className="section section-tint" aria-labelledby="home-auctions">
+        <div className="container">
+          <div className="sec-head">
+            <div>
+              <span className="eyebrow">Bank auctions</span>
+              <h2 id="home-auctions">Bank auction properties</h2>
+              <p>The latest properties banks are auctioning, with reserve price and auction date.</p>
+            </div>
+            <Link to="/bank-auction-properties" className="btn btn-outline">View all auction properties <ArrowRight /></Link>
+          </div>
+          {auctions === null ? <SkeletonGrid count={4} /> : auctions.length ? (
+            <Carousel label="bank auction properties" perView={4}>
+              {auctions.map((p) => <BankAuctionCard key={p.id} item={p} />)}
+            </Carousel>
+          ) : <p className="muted">No upcoming auctions to show right now.</p>}
         </div>
       </section>
 

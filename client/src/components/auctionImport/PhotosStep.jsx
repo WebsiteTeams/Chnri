@@ -23,7 +23,8 @@ export default function PhotosStep({ batch }) {
   const load = useCallback(() => api.get(`/bank-auction-imports/${batch.id}/images`).then((r) => setItems(r.data.data)).catch((e) => setError(errMsg(e))), [batch.id]);
   useEffect(() => { load(); }, [load]);
 
-  if (!items || items.length === 0) return null;
+  // pictures from the ZIP are attached already; this step is for listings still waiting for some
+  if (!items || items.length === 0 || (batch.zipName && items.every((i) => i.attached))) return null;
   const waiting = items.filter((i) => !i.attached && i.open);
   const pairs = waiting.map((item) => ({ item, file: files.find((f) => same(f.name, item.fileName)) })).filter((p) => p.file);
   const unmatched = files.filter((f) => !waiting.some((i) => same(i.fileName, f.name)));

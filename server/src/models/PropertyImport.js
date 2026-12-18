@@ -40,6 +40,9 @@ const propertyImportSchema = new Schema(
     reference: { type: String, required: true, unique: true },
     fileName: { type: String, required: true, maxlength: 200 },
     fileHash: { type: String, required: true },
+    // the uploaded workbook and ZIP, kept encrypted: { file, zip } (services/importArchive/originals)
+    originals: { type: Schema.Types.Mixed },
+    zip: { type: Schema.Types.Mixed }, // what the ZIP held: counts and names (no file contents)
     status: { type: String, enum: STATUSES, default: 'validated' },
     totals: { type: Schema.Types.Mixed, default: {} },
     // the preview and the error report: [{ sheet, row, field, level, message }]

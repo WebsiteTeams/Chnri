@@ -57,6 +57,8 @@ const JobUpdates = lazy(() => import('./pages/JobUpdates.jsx'));
 const About = lazy(() => import('./pages/About.jsx'));
 const Contact = lazy(() => import('./pages/Contact.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
+const CommunityRoutes = lazy(() => import('./community/CommunityRoutes.jsx'));
+const AdminCommunity = lazy(() => import('./pages/dashboard/admin/AdminCommunity.jsx'));
 
 const DashboardLayout = lazy(() => import('./pages/dashboard/DashboardLayout.jsx'));
 const Overview = lazy(() => import('./pages/dashboard/Overview.jsx'));
@@ -203,6 +205,9 @@ export default function App() {
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
 
+            {/* anyone may read the posts; the pages inside decide what needs a verified account */}
+            <Route path="/community/*" element={<CommunityRoutes />} />
+
             {/* Buyer has no dashboard shell — lightweight standalone pages
                 under the normal site chrome instead (see Navbar's account
                 dropdown, which points buyers here rather than /dashboard/*). */}
@@ -268,6 +273,8 @@ export default function App() {
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><RequireApproved><JobForm /></RequireApproved></ProtectedRoute>} />
               <Route path="jobs/:id/applications" element={
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><JobApplications /></ProtectedRoute>} />
+              <Route path="admin/community" element={
+                <ProtectedRoute roles={['admin']}><AdminCommunity /></ProtectedRoute>} />
               <Route path="admin/jobs" element={
                 <ProtectedRoute roles={['admin']}><AdminJobs /></ProtectedRoute>} />
               <Route path="admin/faira" element={

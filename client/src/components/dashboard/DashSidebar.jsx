@@ -73,6 +73,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
         { to: '/dashboard/bank-auction-imports', label: 'Auction Bulk Import', icon: Layers },
       ] : []),
       { to: '/rentals', label: 'Rental Management', icon: Key },
+      ...(isPartner ? [{ to: '/community', label: 'Community', icon: Users }] : []),
     ] },
   ];
 
@@ -92,6 +93,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
       ...(isAdmin ? [
         { to: '/dashboard/admin/employees', label: 'Employees', icon: Users },
         { to: '/dashboard/admin/telecalling', label: 'Telecalling', icon: Users },
+        { to: '/dashboard/admin/community', label: 'Community', icon: Users },
       ] : []),
     ] },
     { title: 'Approvals', links: [

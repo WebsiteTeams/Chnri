@@ -6,6 +6,8 @@ import { download } from '../../utils/bulkImport.js';
 
 const RULES = [
   'One row per auction property. Row 1 holds the column headings.',
+  'You upload two files: the Excel or CSV file, and one ZIP with pictures in a media/ folder and documents in a documents/ folder.',
+  'Name the files on the Media and Documents sheets by Auction Key, or in the Image Files and Document Files columns (the only way in a CSV).',
   'Columns marked * are required. Optional columns can be left empty.',
   'Dates: 2027-02-10 or 10/02/2027. Times: 11:00 or 2:30 PM. Amounts: rupees, digits only.',
   'The same bank and auction notice number is one auction: repeats are held back as duplicates and never overwrite anything.',

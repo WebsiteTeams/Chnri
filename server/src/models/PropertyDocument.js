@@ -16,6 +16,7 @@ const propertyDocumentSchema = new mongoose.Schema(
     authTag: { type: String, required: true },
     originalName: { type: String, trim: true, maxlength: 200 },
     mimeType: { type: String, trim: true, maxlength: 100 },
+    description: { type: String, trim: true, maxlength: 300 }, // private, like the file itself
     sizeBytes: { type: Number },
     uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     // "not uploaded" is the absence of a record

@@ -9,6 +9,7 @@ import './styles/bulk-import.css';
 import './styles/jobs.css';
 import './styles/faira.css';
 import './styles/video-studio.css';
+import './styles/community.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

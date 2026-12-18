@@ -7,6 +7,7 @@
 const { POSSESSION } = require('../../models/BankAuction');
 const input = require('../bankAuction/input');
 const { FORMULA, isNumberLike } = require('../../utils/csv');
+const { referenceProblem, norm: pathNorm } = require('../importArchive/match');
 
 const TYPES_BY_CATEGORY = {
   RESIDENTIAL: ['Apartment', 'Independent house', 'Villa', 'Plot with house', 'Row house'],
@@ -150,18 +151,51 @@ function imageUrls(v) {
   });
 }
 
-const IMAGE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,120}\.(jpe?g|png|webp)$/i;
+const IMAGE_NAME = /^[^:*?"<>|\u0000-\u001f]{1,120}\.(jpe?g|png|webp)$/i; // a name, or a path inside the ZIP's media folder
 function imageFiles(v) {
   // file names are separated by ; , or a new line (a name may contain spaces)
   const parts = v.split(/[;,\n|]+/).map((x) => x.trim()).filter(Boolean);
   if (parts.length > MAX_IMAGES) fail(`At most ${MAX_IMAGES} image files`);
   const seen = new Set();
   for (const name of parts) {
-    if (!IMAGE_NAME.test(name)) fail(`"${name.slice(0, 40)}" is not a plain file name ending in .jpg, .jpeg, .png or .webp`);
+    if (!IMAGE_NAME.test(name) || referenceProblem(name)) fail(`"${name.slice(0, 40)}" is not a file name ending in .jpg, .jpeg, .png or .webp`);
     if (seen.has(name.toLowerCase())) fail(`"${name}" is listed twice`);
     seen.add(name.toLowerCase());
   }
   return parts;
+}
+
+// the listing's document kinds, and the words people use for them
+const DOCUMENT_KINDS = {
+  'Auction notice': 'AUCTION_NOTICE', 'Sale notice': 'SALE_NOTICE', 'Authorization letter': 'AUTHORIZATION_LETTER',
+  'Identity proof': 'IDENTITY_PROOF', Supporting: 'SUPPORTING', Location: 'LOCATION', Inspection: 'INSPECTION',
+};
+const DOCUMENT_KIND_ALIASES = {
+  'authorisation letter': 'AUTHORIZATION_LETTER', 'supporting document': 'SUPPORTING', 'title deed': 'SUPPORTING', approval: 'SUPPORTING', other: 'SUPPORTING',
+};
+const DOCUMENT_KIND_LABELS = Object.keys(DOCUMENT_KINDS);
+function documentKind(value) {
+  const k = squash(value);
+  return Object.entries(DOCUMENT_KINDS).find(([label, kind]) => squash(label) === k || squash(kind) === k)?.[1] || DOCUMENT_KIND_ALIASES[k] || null;
+}
+
+/** "Auction notice: notice.pdf; plan.pdf" → [{ type, name }]; no type means a supporting document. */
+const documentFileList = (v) => String(v || '').split(/[;\n|]+/).map((s) => s.trim()).filter(Boolean).map((part) => {
+  const at = part.indexOf(':');
+  return at < 0 ? { type: 'Supporting', name: part } : { type: part.slice(0, at).trim(), name: part.slice(at + 1).trim() };
+});
+
+function documentFiles(v) {
+  const list = documentFileList(v);
+  if (list.length > 10) fail('At most 10 document files');
+  const seen = new Set();
+  for (const d of list) {
+    if (!documentKind(d.type)) fail(`"${d.type.slice(0, 40)}" is not a document type. Use: ${DOCUMENT_KIND_LABELS.join(', ')}`);
+    if (d.name.length > 120 || referenceProblem(d.name) || !/\.(pdf|jpe?g|png|webp)$/i.test(d.name)) fail(`"${d.name.slice(0, 40)}" is not a file name ending in .pdf, .jpg, .png or .webp`);
+    if (seen.has(pathNorm(d.name))) fail(`"${d.name}" is listed twice`);
+    seen.add(pathNorm(d.name));
+  }
+  return list;
 }
 
 const pincode = (v) => {
@@ -218,7 +252,9 @@ const FIELDS = [
   f('inspection_time', 'Inspection Time', { read: time, example: '10:30' }),
   f('document_urls', 'Document URLs', { read: urlList, example: 'https://bank.example/notice.pdf', aliases: ['documents', 'document links', 'document url'], help: 'Up to 5 links separated by spaces or commas. They are recorded for the reviewer; nothing is downloaded' }),
   f('image_urls', 'Image URLs', { read: imageUrls, example: 'https://images.example.org/flat-front.jpg', aliases: ['images', 'image links', 'photo urls', 'photos'], help: `Up to ${MAX_IMAGES} web links to photos, separated by spaces or commas. They are shown as given, after approval` }),
-  f('image_files', 'Image Files', { read: imageFiles, example: 'flat-front.jpg; flat-hall.jpg', aliases: ['image file names', 'photo files', 'photo file names', 'pictures'], help: `Up to ${MAX_IMAGES} picture file names (.jpg .png .webp) separated by ; . You upload the files themselves after the import, in the next step` }),
+  f('image_files', 'Image Files', { read: imageFiles, example: 'flat-front.jpg; flat-hall.jpg', aliases: ['image file names', 'photo files', 'photo file names', 'pictures'], help: `Up to ${MAX_IMAGES} picture file names (.jpg .png .webp) separated by ; . The files go in the media folder of the ZIP` }),
+  f('document_files', 'Document Files', { read: documentFiles, example: '', aliases: ['document file names', 'document file'], help: `File names in the ZIP's documents folder, as "Type: file.pdf" separated by ; . Types: ${DOCUMENT_KIND_LABELS.join(', ')}. Kept private` }),
+  f('auction_key', 'Auction Key', { read: text(60), example: '', aliases: ['key', 'import auction key'], help: 'Your own reference for the Media and Documents sheets. The notice number is used when this is empty' }),
   f('notes', 'Additional Notes', { read: text(1000), example: '', aliases: ['notes', 'remarks'] }),
   f('auction_type', 'Auction Type', { read: choice(AUCTION_TYPES, 'Auction type', { 'e auction': 'E_AUCTION', eauction: 'E_AUCTION', online: 'E_AUCTION', public: 'PUBLIC_AUCTION' }), choices: Object.keys(AUCTION_TYPES), example: 'E-auction', help: 'Optional. The reviewer may ask for it' }),
   f('auction_platform', 'Auction Platform', { read: text(160), example: 'IBAPI e-auction portal', aliases: ['platform', 'e auction platform'], help: 'Optional' }),
@@ -356,4 +392,5 @@ const guide = () => FIELDS.map((d) => ({ key: d.key, header: d.header, required:
 module.exports = {
   FIELDS, FIELD, REQUIRED, EXAMPLE_ROW, EXAMPLE_MARK, TYPES_BY_CATEGORY, POSSESSION_LABELS,
   evaluate, autoMap, cleanMapping, missingRequired, valuesFromCells, guide, clean,
+  documentKind, documentFileList, DOCUMENT_KIND_LABELS, MAX_IMAGES,
 };

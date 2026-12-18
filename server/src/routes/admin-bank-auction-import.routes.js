@@ -8,7 +8,7 @@ const { requireRole } = require('../middleware/auth');
 const { asyncHandler, HttpError, paginate, escapeRegex } = require('../utils/helpers');
 const { batchView, rowView, FILTERS } = require('../services/bankAuctionImport/shape');
 const { buildReport } = require('../services/bankAuctionImport/template');
-const fields = require('../services/bankAuctionImport/fields');
+const { sendOriginal } = require('../services/importArchive/download');
 
 router.use(requireRole('admin'));
 const isId = (v) => /^[0-9a-fA-F]{24}$/.test(String(v));
@@ -20,7 +20,7 @@ router.get('/', asyncHandler(async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 80);
   if (q) filter.$or = [{ fileName: new RegExp(escapeRegex(q), 'i') }, { reference: new RegExp(escapeRegex(q), 'i') }];
   const [rows, total] = await Promise.all([
-    BankAuctionImport.find(filter).populate('user', 'name email role').select('-mapping').sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+    BankAuctionImport.find(filter).populate('user', 'name email role').select('-mapping -manifest -refs').sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
     BankAuctionImport.countDocuments(filter),
   ]);
   res.json({ data: rows.map((b) => batchView(b, { uploadedBy: who(b.user) })), page, limit, total, pages: Math.ceil(total / limit) });
@@ -38,6 +38,10 @@ router.get('/:id', asyncHandler(async (req, res) => {
     BankAuctionProperty.aggregate([{ $match: { 'importMeta.batch': b._id } }, { $group: { _id: '$verificationStatus', n: { $sum: 1 } } }]),
   ]);
   res.json({ data: batchView(b, { uploadedBy: who(b.user), headers: b.headers, verification: Object.fromEntries(byStatus.map((s) => [s._id, s.n])) }) });
+}));
+
+router.get('/:id/originals/:kind', asyncHandler(async (req, res) => {
+  await sendOriginal(req, res, await loadBatch(req.params.id), 'bank_auction_import_original_downloaded_by_admin');
 }));
 
 router.get('/:id/rows', asyncHandler(async (req, res) => {

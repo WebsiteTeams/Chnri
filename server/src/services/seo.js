@@ -8,6 +8,7 @@
 //   people       active agents and builders that are approved
 //   microsites   published, and the listing or project behind them still public
 //   auctions     approved and published bank auctions
+//   articles     approved Community articles whose author is in good standing (no other Community page)
 // Dashboards, admin, sign-in, registration, account and embed pages are never listed.
 const Property = require('../models/Property');
 const Project = require('../models/Project');
@@ -17,13 +18,15 @@ const Microsite = require('../models/Microsite');
 const { BankAuctionProperty } = require('../models/BankAuction');
 const { primaryClientOrigin } = require('../config/origins');
 const { hiddenOwnerIds } = require('./serviceProvider');
+const { Post: CommunityPost } = require('../models/Community');
+const community = require('./community');
 
 const MAX_URLS = 45000; // the protocol allows 50,000 per file
 const STATIC_PAGES = ['/', '/properties', '/projects', '/agents', '/builders', '/services', '/bank-auction-properties', '/jobs', '/about', '/contact'];
 const PURPOSES = ['sale', 'rent'];
 
 /** Paths search engines must not crawl (also used to explain robots.txt). */
-const DISALLOWED = ['/dashboard', '/staff', '/login', '/register', '/forgot-password', '/reset-password', '/account', '/rentals', '/embed/', '/property-microsite'];
+const DISALLOWED = ['/dashboard', '/staff', '/login', '/register', '/forgot-password', '/reset-password', '/account', '/rentals', '/embed/', '/property-microsite', '/community'];
 
 const esc = (s) => String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 
@@ -60,6 +63,9 @@ async function collect() {
   return { properties, projects, services, people, sites, auctions, openJobs, cities: cities.filter(Boolean).sort() };
 }
 
+const articles = async () => CommunityPost.find({ type: 'article', status: 'approved', author: { $nin: await community.hiddenUserIds() } })
+  .select('title updatedAt').sort({ publishedAt: -1 }).limit(5000).lean();
+
 /** [{ loc, lastmod? }], no duplicates, https addresses only when the site address is https. */
 async function entries() {
   const origin = siteOrigin();
@@ -78,6 +84,7 @@ async function entries() {
   d.sites.forEach((r) => add(`/site/${seg(r.slug)}`, r.updatedAt));
   d.auctions.forEach((r) => add(`/bank-auction-properties/${seg(r.slug)}`, r.updatedAt));
   d.openJobs.forEach((r) => add(`/jobs/${seg(r.slug)}`, r.updatedAt));
+  (await articles()).forEach((r) => add(community.articlePath(r), r.updatedAt));
   return [...out.values()].slice(0, MAX_URLS);
 }
 
@@ -91,6 +98,7 @@ function robotsTxt() {
   return [
     'User-agent: *',
     'Allow: /',
+    'Allow: /community/article/', // the longer rule wins over Disallow: /community
     ...DISALLOWED.map((p) => `Disallow: ${p}`),
     '',
     ...(origin ? [`Sitemap: ${origin}/sitemap.xml`] : []),

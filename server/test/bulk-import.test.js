@@ -65,11 +65,19 @@ const sky = (key = 'SKY-01', title = 'SKY Residency Apartments') => ({
   units: [flat(key, 'A-301', 3, 1450), flat(key, 'A-302', 3, 1420), flat(key, 'A-401', 4, 1850), flat(key, 'A-402', 4, 1900)],
 });
 
-const send = (bytes, token = t.owner, name = 'listings.xlsx') => api('POST', '/property-imports/analyze', {
-  token, body: h.fileForm('file', bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name),
+// every plain file name the sheets give, so the ZIP holds what they ask for
+const zipFor = ({ media = [], documents = [] } = {}) => {
+  const names = new Set();
+  for (const [folder, rows] of [['media', media], ['documents', documents]]) {
+    for (const r of rows) if (r.file_name && !/\.\.|:\/\//.test(r.file_name)) names.add(`${folder}/${r.file_name}`);
+  }
+  return h.zipOf([...names].map((n) => [n, h.bytesFor(n)]));
+};
+const send = (bytes, token = t.owner, name = 'listings.xlsx', zip = zipFor()) => api('POST', '/property-imports/analyze', {
+  token, body: h.importForm(bytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', name, zip),
 });
 async function analyse(data, token = t.owner) {
-  const r = await send(workbook(data), token);
+  const r = await send(workbook(data), token, 'listings.xlsx', zipFor(data));
   assert.equal(r.status, 201, r.text);
   return r.json.data;
 }
@@ -194,7 +202,7 @@ describe('validation', () => {
     assert.match(text, /Units:6:BHK: BHK is required/);
     assert.match(text, /Units can only be added to a property of type Apartment/);
     assert.match(text, /Picture links are not downloaded/);
-    assert.match(text, /Media:3:File Name: Give a plain file name/);
+    assert.match(text, /Media:3:File Name: Give a file name or a path inside the ZIP/);
     assert.match(text, /Media:4:URL: Use a public https address/);
     assert.match(text, /Media:5:URL: That 360 view provider is not supported/);
     assert.match(text, /Do not put document links/);
@@ -385,17 +393,10 @@ describe('permissions, privacy and verification', () => {
     assert.ok((await api('GET', '/property-imports', { token: t.owner })).json.data.some((b) => b.id === done.id && b.reference.startsWith('IMP-')));
   });
 
-  test('files named in the workbook are attached by upload: pictures public, documents private', async () => {
+  test('files named in the workbook are attached from the ZIP: pictures public, documents private', async () => {
     assert.equal(done.files.length, 4);
-    const file = (name) => done.files.find((f) => f.file_name === name);
-    const put = (name, bytes, mime, token = t.owner) => api('POST', `/property-imports/${done.id}/files/${file(name).id}`, { token, body: h.fileForm('file', bytes, mime, name) });
-    assert.equal((await put('front.png', h.PNG, 'image/png', t.other)).status, 404);
-    assert.equal((await put('front.png', Buffer.from('<html>no</html>'), 'image/png')).status, 400);
-    assert.equal((await put('front.png', h.PNG, 'image/png')).status, 201);
-    assert.equal((await put('front.png', h.PNG, 'image/png')).status, 409);
-    assert.equal((await put('p1.png', h.PNG, 'image/png')).status, 201);
-    const pdf = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(64, 32)]);
-    assert.equal((await put('deed.pdf', pdf, 'application/pdf')).status, 201);
+    assert.ok(done.files.every((f) => f.status === 'attached'));
+    assert.equal(done.files_awaiting, 0);
 
     const fresh = await Property.findById(parent._id).lean();
     assert.match(fresh.coverImage, /\/uploads\/[\w.-]+\.png$/);
@@ -406,7 +407,6 @@ describe('permissions, privacy and verification', () => {
     assert.equal((await api('GET', `/properties/${parent._id}/documents/${doc._id}/file`, { token: t.other })).status, 404);
     assert.equal((await api('GET', `/properties/${parent._id}/documents/${doc._id}/file`)).status, 401);
     const after = await api('GET', `/property-imports/${done.id}`, { token: t.owner });
-    assert.equal(after.json.data.files_awaiting, 1);
     assert.ok(!after.text.includes(doc.fileKey));
   });
 

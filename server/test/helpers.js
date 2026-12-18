@@ -17,7 +17,7 @@ process.env.MONGODB_DB = DB_NAME;
 process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.CLIENT_URL = 'http://localhost:5173';
 // The abuse limits are far above what any test sends; the rate-limit tests lower them on purpose.
-for (const name of ['LEAD_IP', 'LEAD_PHONE', 'CONTACT', 'PROFILE', 'REGISTER', 'PASSWORD', 'RECOVERY_IP', 'RECOVERY_ID', 'RESET', 'JOB_APPLY_IP', 'JOB_APPLY_MOBILE', 'JOB_POST', 'JOB_REPORT']) process.env[`RL_${name}_MAX`] = '100000';
+for (const name of ['LEAD_IP', 'LEAD_PHONE', 'CONTACT', 'PROFILE', 'REGISTER', 'PASSWORD', 'RECOVERY_IP', 'RECOVERY_ID', 'RESET', 'JOB_APPLY_IP', 'JOB_APPLY_MOBILE', 'JOB_POST', 'JOB_REPORT', 'COMMUNITY_POST', 'COMMUNITY_MEDIA', 'COMMUNITY_COMMENT', 'COMMUNITY_CONNECT', 'COMMUNITY_REPORT', 'COMMUNITY_REACT']) process.env[`RL_${name}_MAX`] = '100000';
 process.env.UPLOAD_MAX_FILES_PER_HOUR = '3';
 process.env.DOCUMENT_ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex');
 delete process.env.TEMP_PASSWORD_HOURS;
@@ -106,6 +106,58 @@ async function makeProperty(owner, extra = {}) {
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 1)]);
 // a JPEG (JFIF) header — e.g. a photo saved from the web under a ".png" name
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]), Buffer.alloc(64, 1)]);
+// A ZIP written by hand, so a test can also build the hostile ones: a climbing
+// path, a symbolic link (`mode`), a wrong size or checksum.
+function zipOf(entries) {
+  const zlib = require('zlib');
+  const { crc32 } = require('../src/utils/xlsx');
+  const locals = [];
+  const central = [];
+  let offset = 0;
+  for (const [name, content = Buffer.alloc(0), o = {}] of entries) {
+    const data = Buffer.from(content);
+    const packed = o.store ? data : zlib.deflateRawSync(data);
+    const nameBytes = Buffer.from(name, 'utf8');
+    const head = Buffer.alloc(30);
+    head.writeUInt32LE(0x04034b50, 0);
+    head.writeUInt16LE(20, 4);
+    head.writeUInt16LE(o.flags || 0, 6);
+    head.writeUInt16LE(o.store ? 0 : 8, 8);
+    head.writeUInt32LE(o.crc ?? crc32(data), 14);
+    head.writeUInt32LE(packed.length, 18);
+    head.writeUInt32LE(o.size ?? data.length, 22);
+    head.writeUInt16LE(nameBytes.length, 26);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(o.mode ? 0x0314 : 20, 4);
+    head.copy(entry, 6, 4, 30);
+    entry.writeUInt32LE(((o.mode || 0) << 16) >>> 0, 38);
+    entry.writeUInt32LE(offset, 42);
+    locals.push(head, nameBytes, packed);
+    central.push(entry, nameBytes);
+    offset += head.length + nameBytes.length + packed.length;
+  }
+  const directory = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, directory, end]);
+}
+
+const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(64, 32)]);
+/** Real-looking bytes for a file name, by its extension. */
+const bytesFor = (name) => (/\.pdf$/i.test(name) ? PDF : /\.jpe?g$/i.test(name) ? JPEG : PNG);
+
+/** The two uploads of an import: the sheet and its ZIP. */
+function importForm(sheet, mime, name, zip, zipName = 'files.zip') {
+  const fd = fileForm('file', sheet, mime, name);
+  if (zip) fd.append('archive', new Blob([zip], { type: 'application/zip' }), zipName);
+  return fd;
+}
+
 function fileForm(field, bytes, mime, name, fields = {}) {
   const fd = new FormData();
   for (const [k, v] of Object.entries(fields)) fd.append(k, v);
@@ -113,4 +165,4 @@ function fileForm(field, bytes, mime, name, fields = {}) {
   return fd;
 }
 
-module.exports = { start, stop, api, makeUser, login, makeProperty, fileForm, PNG, JPEG, PASSWORD, UPLOAD_DIR, DB_NAME, MONGO, baseUrl: () => base };
+module.exports = { start, stop, api, makeUser, login, makeProperty, fileForm, importForm, zipOf, bytesFor, PDF, PNG, JPEG, PASSWORD, UPLOAD_DIR, DB_NAME, MONGO, baseUrl: () => base };

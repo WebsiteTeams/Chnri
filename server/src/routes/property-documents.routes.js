@@ -26,7 +26,7 @@ const limiter = rateLimit({
 
 const shapeDocument = (d, staff) => ({
   id: String(d._id), type: d.type, label: review.DOC_LABEL[d.type], original_name: d.originalName, mime_type: d.mimeType,
-  size: d.sizeBytes, uploaded_at: d.createdAt, status: review.documentState(d), note: d.ownerNote || null,
+  description: d.description || null, size: d.sizeBytes, uploaded_at: d.createdAt, status: review.documentState(d), note: d.ownerNote || null,
   expires_on: d.expiresOn || null, verified_at: d.verifiedAt || null,
   ...(staff ? { remarks: d.remarks || null, uploaded_by: d.uploadedBy?.name, verified_by: d.verifiedBy?.name || null } : {}),
 });

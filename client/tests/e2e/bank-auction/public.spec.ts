@@ -25,22 +25,24 @@ const prepare = () => ready ||= (async () => {
   }
 })();
 
-scenario({ ...base, id: 'BA-PUB-01', title: 'Navigation: Bank Auction Properties', expected: 'The header has a "Bank Auction Properties" link beside the other items, nothing was removed, it opens the section, and it is in the phone menu', severity: 'High', cross: true, url: '/' },
+scenario({ ...base, id: 'BA-PUB-01', title: 'Home page: Bank Auction Properties', expected: 'The header has a "Community" link and no bank auction link; the home page has an auction section with at most ten cards and a button to the list', severity: 'High', cross: true, url: '/' },
   async ({ page }) => {
+    await prepare();
     await page.goto('/');
     const nav = page.locator('header nav');
-    for (const name of ['Buy', 'Rent', 'New Projects', 'Agents', 'Builders', 'Services']) await expect.soft(nav.getByRole('link', { name, exact: true }), name).toBeVisible();
-    const link = nav.getByRole('link', { name: 'Bank Auction Properties' });
-    await expect(link).toBeVisible();
+    for (const name of ['Buy', 'Rent', 'New Projects', 'Agents', 'Builders', 'Services', 'Community']) await expect.soft(nav.getByRole('link', { name, exact: true }), name).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Bank Auction Properties' })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 'the header still fits').toBeLessThanOrEqual(0);
-    await link.click();
+    const section = page.locator('section[aria-labelledby="home-auctions"]');
+    await expect(section.locator('.ba-card').first()).toBeVisible();
+    expect(await section.locator('.ba-card').count()).toBeLessThanOrEqual(10);
+    await section.getByRole('link', { name: 'View all auction properties' }).click();
     await page.waitForURL('**/bank-auction-properties');
-    await expect(link).toHaveClass(/active/);
     await expectHealthy(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Open menu' }).click();
-    await expect(page.getByRole('link', { name: 'Bank Auction Properties' }).last()).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Community' }).last()).toBeVisible();
   });
 
 scenario({ ...base, id: 'BA-PUB-02', title: 'The list page', expected: 'The hero, search, live statistics (equal to the API), status tabs and cards with price, EMD, date and status are shown', severity: 'High', cross: true, url: '/bank-auction-properties' },

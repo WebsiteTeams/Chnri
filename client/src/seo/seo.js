@@ -136,6 +136,21 @@ export function profile(u, id) {
   });
 }
 
+/** A published Community article. `path` is its own address; `cover` a lasting image address. */
+export function article(p, { path, cover }) {
+  const text = clean(String(p.content || '').replace(/^##\s+/gm, ''));
+  const seo = make({ title: p.title, description: text, path, image: cover, type: 'article' });
+  const publisher = { '@type': 'Organization', name: SITE_NAME, url: siteUrl() };
+  seo.jsonLd = {
+    '@context': 'https://schema.org', '@type': 'Article', headline: clip(p.title, 110), description: seo.description,
+    mainEntityOfPage: seo.canonical, ...(cover ? { image: seo.image } : {}),
+    datePublished: p.published_at, dateModified: p.updated_at || p.published_at,
+    author: p.author ? { '@type': 'Person', name: p.author.name } : publisher, publisher,
+    ...(p.tags?.length ? { keywords: p.tags.join(', ') } : {}),
+  };
+  return seo;
+}
+
 export function microsite(m) {
   const name = clean(m.title || m.name || m.property?.title || 'Property');
   const where = [m.property?.locality, m.property?.city].filter(Boolean).join(', ');
@@ -148,6 +163,8 @@ export function microsite(m) {
 
 /** Pages with nothing to index: not found, sign-in, accounts, dashboards. */
 export const NOT_FOUND = { title: `Page not found | ${SITE_NAME}`, description: 'The page you are looking for does not exist or has moved. Browse properties, projects and services on RNI Real Estates.', canonical: '', image: '' };
-export const PRIVATE_PREFIXES = ['/dashboard', '/staff', '/account', '/rentals', '/login', '/register', '/forgot-password', '/reset-password', '/embed', '/property-microsite'];
-export const isPrivatePath = (pathname) => PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+export const PRIVATE_PREFIXES = ['/dashboard', '/staff', '/account', '/rentals', '/login', '/register', '/forgot-password', '/reset-password', '/embed', '/property-microsite', '/community'];
+// published Community articles are the one public part of a private prefix
+export const isPrivatePath = (pathname) => !pathname.startsWith('/community/article/')
+  && PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 export const privateTitle = (pathname) => (pathname.startsWith('/login') || pathname.startsWith('/staff/login') ? `Login | ${SITE_NAME}` : `${SITE_NAME}`);

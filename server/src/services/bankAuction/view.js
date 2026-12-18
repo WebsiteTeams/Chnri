@@ -57,7 +57,7 @@ function publicDetail(l, publicDocs = []) {
 /** A document as its submitter or a reviewer sees it: never the storage key or the encryption fields. */
 const documentView = (d) => ({
   id: id(d._id), kind: d.kind, version: d.version, current: d.current, publicApproved: !!d.publicApproved,
-  name: d.originalName, mimeType: d.mimeType, sizeBytes: d.sizeBytes, uploadedAt: d.createdAt,
+  name: d.originalName, description: d.description || null, mimeType: d.mimeType, sizeBytes: d.sizeBytes, uploadedAt: d.createdAt,
 });
 
 const correctionView = (c) => ({ id: id(c._id), field: c.field || null, comment: c.comment, requestedAt: c.requestedAt, resolvedAt: c.resolvedAt || null });

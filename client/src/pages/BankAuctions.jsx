@@ -6,7 +6,7 @@ import { Empty, LoadError, Pagination, SkeletonGrid } from '../components/ui.jsx
 import { useSeo } from '../service-site/useSeo.js';
 import { CATEGORIES, POSSESSION, toQuery } from '../utils/bankAuction.js';
 import { money } from '../utils/format.js';
-import { Search, Building, Filter, X, Calendar, MapPin } from '../components/Icons.jsx';
+import { Search, Building, Filter, X } from '../components/Icons.jsx';
 
 const TABS = [['upcoming', 'Upcoming'], ['live', 'Live'], ['completed', 'Completed'], ['active', 'All active']];
 const SORTS = [['auction-date', 'Auction date'], ['newest', 'Newest listings'], ['price-low', 'Reserve price: low to high'], ['price-high', 'Reserve price: high to low']];
@@ -59,7 +59,7 @@ export default function BankAuctions() {
 
   return (
     <>
-      <section className="ba-hero">
+      <section className="ba-hero ba-hero-list">
         <div className="container">
           <span className="eyebrow" style={{ color: 'var(--gold-400)' }}>Bank auctions</span>
           <h1>Bank Auction Properties</h1>
@@ -94,12 +94,20 @@ export default function BankAuctions() {
 
       <section className="section">
         <div className="container">
-          <div className="pills ba-tabs" role="tablist" aria-label="Auction status">
+          <div className="ba-tabs">
+            <div className="ba-segment" role="tablist" aria-label="Auction status">
             {TABS.map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={status === k} className={`pill ${status === k ? 'on' : ''}`} onClick={() => set({ status: k })}>{label}</button>
+              <button key={k} role="tab" aria-selected={status === k} className={status === k ? 'on' : ''} onClick={() => set({ status: k })}>{label}</button>
             ))}
+            </div>
             <button className="pill" onClick={() => set({ status: status === 'expired' ? 'upcoming' : 'expired' })} aria-pressed={status === 'expired'}>Expired</button>
             <button className="pill" onClick={() => set({ status: status === 'cancelled' ? 'upcoming' : 'cancelled' })} aria-pressed={status === 'cancelled'}>Cancelled</button>
+          </div>
+
+          <div className="pills ba-cats" role="group" aria-label="Quick category">
+            {[['', 'All types'], ...CATEGORIES].map(([k, v]) => (
+              <button type="button" key={k} className={`pill ${(query.category || '') === k ? 'on' : ''}`} aria-pressed={(query.category || '') === k} onClick={() => set({ category: k })}>{v}</button>
+            ))}
           </div>
 
           <div className="ba-layout">
@@ -139,7 +147,7 @@ export default function BankAuctions() {
             </aside>
 
             <div className="ba-results">
-              <div className="row-between wrap" style={{ gap: 12, marginBottom: 18 }}>
+              <div className="row-between wrap ba-toolbar">
                 <h2 className="result-count" aria-live="polite">{data ? `${data.total} auction propert${data.total === 1 ? 'y' : 'ies'}` : 'Loading…'}</h2>
                 <div className="row" style={{ gap: 10 }}>
                   <button type="button" className="btn btn-outline btn-sm ba-filters-open" onClick={() => setOpen(true)}><Filter /> Filters{activeFilters.length ? ` (${activeFilters.length})` : ''}</button>
@@ -158,7 +166,7 @@ export default function BankAuctions() {
               )}
 
               {error ? <LoadError title="We could not load the auction properties" message={error} onRetry={load} />
-                : data === null ? <SkeletonGrid count={6} cols="g-3" />
+                : data === null ? <SkeletonGrid count={6} cols="ba-grid" />
                   : data.data.length === 0 ? (
                     <Empty icon={Building} title="No bank auction properties are currently available."
                            action={<button className="btn btn-primary" onClick={clear}>Clear filters and show all</button>}>
@@ -166,12 +174,12 @@ export default function BankAuctions() {
                     </Empty>
                   ) : (
                     <>
-                      <div className="grid g-3">{data.data.map((p) => <BankAuctionCard key={p.id} item={p} />)}</div>
+                      <div className="grid ba-grid">{data.data.map((p) => <BankAuctionCard key={p.id} item={p} />)}</div>
                       <Pagination page={data.page} pages={data.pages} onChange={(n) => { set({ page: String(n) }); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
                     </>
                   )}
 
-              <p className="tiny muted ba-note">Listings are submitted by banks and their representatives and checked by RNI before they appear here. RNI does not conduct auctions. <Calendar style={{ width: 12, height: 12, verticalAlign: -1 }} /> Dates are shown in Indian time. <MapPin style={{ width: 12, height: 12, verticalAlign: -1 }} /></p>
+              <p className="tiny muted ba-note">Listings are submitted by banks and their representatives and checked by RNI before they appear here. RNI does not conduct auctions. Dates are shown in Indian time.</p>
             </div>
           </div>
         </div>

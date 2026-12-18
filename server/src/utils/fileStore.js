@@ -13,6 +13,8 @@ const mongoose = require('mongoose');
 
 const PUBLIC_IMAGES = 'public_images';
 const PRIVATE_DOCUMENTS = 'private_documents';
+// uploaded import workbooks and ZIPs, encrypted (services/importArchive)
+const IMPORT_ARCHIVES = 'import_archives';
 
 const bucket = (name) => new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: name });
 
@@ -21,6 +23,9 @@ async function put(bucketName, filename, source, contentType) {
   const input = Buffer.isBuffer(source) ? Readable.from([source]) : fs.createReadStream(source);
   await pipeline(input, bucket(bucketName).openUploadStream(filename, { metadata: { contentType } }));
 }
+
+/** A stream that stores what is written to it, for files too large to hold in memory. */
+const openUpload = (bucketName, filename) => bucket(bucketName).openUploadStream(filename);
 
 /** The stored file's record, or null. */
 async function find(bucketName, filename) {
@@ -44,4 +49,4 @@ async function remove(bucketName, filename) {
   for (const f of files) await bucket(bucketName).delete(f._id);
 }
 
-module.exports = { PUBLIC_IMAGES, PRIVATE_DOCUMENTS, put, find, openDownload, read, remove };
+module.exports = { PUBLIC_IMAGES, PRIVATE_DOCUMENTS, IMPORT_ARCHIVES, openUpload, put, find, openDownload, read, remove };

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
 import { timeAgo } from '../utils/format.js';
-import { Bell, Sparkle, Trending, Home, Calendar, Star, Info } from './Icons.jsx';
+import { Bell, Sparkle, Trending, Home, Calendar, Star, Info, Users } from './Icons.jsx';
 
 // module-level so a remount of the bell (route change, re-login) never repeats a toast
 const announcedIds = new Set();
@@ -14,6 +14,7 @@ const KIND = {
   'new-listing': { icon: Home,     cls: 'n-brand',  label: 'New match' },
   visit:         { icon: Calendar, cls: 'n-blue',   label: 'Site visit' },
   feedback:      { icon: Star,     cls: 'n-orange', label: 'Feedback' },
+  community:     { icon: Users,    cls: 'n-brand',  label: 'Community' },
   system:        { icon: Info,     cls: 'n-blue',   label: 'Update' },
 };
 

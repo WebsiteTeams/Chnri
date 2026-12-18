@@ -10,6 +10,16 @@ export function workbookProblem(file) {
   return '';
 }
 
+export const MAX_ZIP_BYTES = 100 * 1024 * 1024;
+
+export function zipProblem(file) {
+  if (!file) return 'Choose a ZIP file';
+  if (!/\.zip$/i.test(file.name)) return 'The pictures and documents must be in a .zip file.';
+  if (!file.size) return 'This file is empty';
+  if (file.size > MAX_ZIP_BYTES) return 'The ZIP is larger than 100 MB. Split the import into parts.';
+  return '';
+}
+
 export const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 const same = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();

@@ -1,6 +1,9 @@
 // Bulk property import. Everything here belongs to the signed-in account that
 // uploaded the workbook; another account is told a batch does not exist.
 const crypto = require('crypto');
+const fs = require('fs/promises');
+const os = require('os');
+const path = require('path');
 const router = require('express').Router();
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
@@ -15,8 +18,12 @@ const { requireAuth, requireRole, requireApproved } = require('../middleware/aut
 const { asyncHandler, HttpError } = require('../utils/helpers');
 const { sealText, saveDocument } = require('../utils/fileCrypto');
 const { assertSignature, detectType } = require('../utils/fileSignature');
-const { readWorkbook, LIMITS } = require('../utils/xlsx');
+const { readWorkbook } = require('../utils/xlsx');
 const store = require('../utils/fileStore');
+const { importUpload } = require('../services/importArchive/upload');
+const { openArchive } = require('../services/importArchive/zip');
+const originals = require('../services/importArchive/originals');
+const { sendOriginal } = require('../services/importArchive/download');
 const { writeAudit } = require('../services/audit');
 const { historyPush } = require('../services/propertyLifecycle');
 const review = require('../services/propertyVerification');
@@ -39,7 +46,6 @@ const fileLimit = perAccount(600, 'Too many files at once. Please continue in a 
 // the same accounts that may post a listing by hand
 const lister = [requireAuth, requireRole('owner', 'agent', 'builder', 'admin'), requireApproved];
 
-const workbookUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: LIMITS.fileBytes, files: 1, fields: 5 } });
 const attachment = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1, fields: 5 } });
 
 const sendWorkbook = (res, name, buffer) => {
@@ -61,6 +67,10 @@ function summary(b) {
   const of = (status) => results.filter((r) => r.status === status);
   return {
     id: String(b._id), reference: b.reference, file_name: b.fileName, status: b.status, stalled: stalled(b),
+    file_size: b.originals?.file?.size ?? null, zip_name: b.originals?.zip?.name || null, zip_size: b.originals?.zip?.size ?? null,
+    originals_kept: !!b.originals?.zip?.fileKey,
+    zip: b.zip ? Object.fromEntries(['total_files', 'valid_media', 'valid_documents', 'invalid_files', 'duplicate_filenames', 'missing_references', 'unreferenced_files'].map((k) => [k, b.zip[k]])) : null,
+    validation: !b.totals?.errors ? 'passed' : b.totals.valid_properties ? 'passed_with_errors' : 'failed',
     created_at: b.createdAt, confirmed_at: b.confirmedAt || null, completed_at: b.completedAt || null,
     totals: b.totals,
     progress: { done: b.processed, of: b.toProcess },
@@ -77,6 +87,7 @@ const detail = (b) => ({
   ...summary(b),
   preview: b.preview,
   issues: b.issues,
+  zip: b.zip || null,
   results: (b.results || []).map((r) => ({
     key: r.key, row: r.row, title: r.title, status: r.status, units: r.units, message: r.message || null,
     property: r.property ? String(r.property) : null,
@@ -95,31 +106,100 @@ const reload = async (id) => detail(await PropertyImport.findById(id).lean());
 
 router.get('/template', lister, (_req, res) => sendWorkbook(res, TEMPLATE_NAME, buildTemplate()));
 
-router.post('/analyze', lister, analyseLimit, workbookUpload.single('file'), asyncHandler(async (req, res) => {
-  if (!req.file) throw new HttpError(400, 'Choose an Excel file to upload');
-  const fileName = req.file.originalname.replace(/[^\p{L}\p{N}._ ()-]/gu, '_').slice(-200);
-  if (!/\.xlsx$/i.test(fileName)) throw new HttpError(400, 'Only .xlsx workbooks can be imported');
+const asSheet = (name) => {
+  if (!/\.xlsx$/i.test(name)) throw new HttpError(400, 'Only .xlsx workbooks can be imported');
+};
 
-  let result;
+/** Checks a workbook against a ZIP, both paths on disk. */
+async function check(sheet, zip, userId) {
+  const workbook = readWorkbook(await fs.readFile(sheet));
+  const archive = await openArchive(zip);
   try {
-    result = await analyse(readWorkbook(req.file.buffer), req.user._id);
-  } catch (e) {
-    if (e.issues && e.status === 422) return res.status(422).json({ message: e.message, issues: e.issues });
-    throw e;
+    return await analyse(workbook, userId, archive.files);
+  } finally {
+    await archive.dispose();
   }
+}
 
+const found = (result) => ({
+  totals: result.totals, preview: result.preview, issues: result.issues, zip: result.zip,
+  payload: result.payload.length ? sealText(JSON.stringify(result.payload)) : null,
+});
+
+/** A workbook that is not the template is answered with its problems, and null. */
+const structureOr = (res) => (e) => {
+  if (e.issues && e.status === 422) { res.status(422).json({ message: e.message, issues: e.issues }); return null; }
+  throw e;
+};
+
+router.post('/analyze', lister, analyseLimit, importUpload, asyncHandler(async (req, res) => {
+  if (!req.sheet) throw new HttpError(400, 'Choose an Excel file to upload');
+  asSheet(req.sheet.name);
+  if (!req.archive) throw new HttpError(400, 'Choose the ZIP file with the pictures and documents');
+
+  const result = await check(req.sheet.path, req.archive.path, req.user._id).catch(structureOr(res));
+  if (!result) return undefined;
+
+  await originals.purge(PropertyImport, req.user._id);
+  const file = await originals.save(req.sheet.path, req.sheet.name);
+  const zip = await originals.save(req.archive.path, req.archive.name);
   const batch = await PropertyImport.create({
     user: req.user._id,
     reference: `IMP-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
-    fileName,
-    fileHash: crypto.createHash('sha256').update(req.file.buffer).digest('hex'),
-    totals: result.totals, preview: result.preview, issues: result.issues,
-    payload: result.payload.length ? sealText(JSON.stringify(result.payload)) : undefined,
-  });
-  const old = await PropertyImport.find({ user: req.user._id, status: 'validated' }).sort({ createdAt: -1 }).skip(MAX_WAITING).select('_id').lean();
-  if (old.length) await PropertyImport.deleteMany({ _id: { $in: old.map((o) => o._id) } });
+    fileName: req.sheet.name,
+    fileHash: file.sha256,
+    originals: { file, zip },
+    ...found(result),
+  }).catch(async (e) => { await originals.remove(file, zip); throw e; });
+  const old = await PropertyImport.find({ user: req.user._id, status: 'validated' }).sort({ createdAt: -1 }).skip(MAX_WAITING).select('originals').lean();
+  if (old.length) {
+    for (const o of old) await originals.remove(o.originals?.file, o.originals?.zip);
+    await PropertyImport.deleteMany({ _id: { $in: old.map((o) => o._id) } });
+  }
 
   return res.status(201).json({ data: await reload(batch._id) });
+}));
+
+/** Replaces the workbook, the ZIP or both of an import not yet started, and checks again. */
+router.put('/:id/sources', lister, analyseLimit, load, importUpload, asyncHandler(async (req, res) => {
+  const b = req.batch;
+  if (b.status !== 'validated' || !b.originals) throw new HttpError(409, 'Files can only be replaced before the import starts');
+  if (!req.sheet && !req.archive) throw new HttpError(400, 'Choose the file to replace');
+  if (req.sheet) asSheet(req.sheet.name);
+
+  // the one not replaced is read back from what was stored
+  const temps = [];
+  const kept = async (record) => {
+    const temp = path.join(os.tmpdir(), `rni-keep-${crypto.randomBytes(12).toString('hex')}`);
+    temps.push(temp);
+    await originals.restore(record, temp);
+    return temp;
+  };
+  try {
+    const sheetPath = req.sheet?.path || await kept(b.originals.file);
+    const zipPath = req.archive?.path || await kept(b.originals.zip);
+    const result = await check(sheetPath, zipPath, req.user._id).catch(structureOr(res));
+    if (!result) return undefined;
+
+    const file = req.sheet ? await originals.save(req.sheet.path, req.sheet.name) : b.originals.file;
+    const zip = req.archive ? await originals.save(req.archive.path, req.archive.name) : b.originals.zip;
+    const done = await PropertyImport.updateOne({ _id: b._id, status: 'validated' }, {
+      $set: { ...found(result), originals: { file, zip }, fileName: file.name, fileHash: file.sha256 },
+    });
+    if (!done.matchedCount) {
+      await originals.remove(req.sheet && file, req.archive && zip);
+      throw new HttpError(409, 'Files can only be replaced before the import starts');
+    }
+    await originals.remove(req.sheet && b.originals.file, req.archive && b.originals.zip);
+    return res.json({ data: await reload(b._id) });
+  } finally {
+    for (const t of temps) await fs.rm(t, { force: true });
+  }
+}));
+
+/** The uploaded workbook or ZIP again, for the account that uploaded it. */
+router.get('/:id/originals/:kind', lister, load, asyncHandler(async (req, res) => {
+  await sendOriginal(req, res, req.batch, 'property_import_original_downloaded');
 }));
 
 router.get('/', lister, asyncHandler(async (req, res) => {
@@ -182,7 +262,8 @@ router.post('/:id/confirm', lister, load, asyncHandler(async (req, res) => {
   res.status(202).json({ data: detail(claimed.toObject()) });
 
   // after the reply: the page follows the progress saved in the batch
-  setImmediate(() => run(b._id, req.user).catch(async (e) => {
+  const base = `${req.protocol}://${req.get('host')}`;
+  setImmediate(() => run(b._id, req.user, base).catch(async (e) => {
     console.error(`[import ${b.reference}] stopped:`, e.message);
     await PropertyImport.updateOne({ _id: b._id }, { $set: { status: 'failed', completedAt: new Date() } }).catch(() => {});
   }));
@@ -191,6 +272,8 @@ router.post('/:id/confirm', lister, load, asyncHandler(async (req, res) => {
 router.delete('/:id', lister, load, asyncHandler(async (req, res) => {
   const done = await PropertyImport.updateOne({ _id: req.batch._id, status: 'validated' }, { $set: { status: 'cancelled' }, $unset: { payload: 1 } });
   if (!done.matchedCount) throw new HttpError(409, 'Only an import that has not been started can be discarded');
+  await originals.remove(req.batch.originals?.file, req.batch.originals?.zip);
+  await PropertyImport.updateOne({ _id: req.batch._id }, { $unset: { 'originals.file.fileKey': 1, 'originals.zip.fileKey': 1 } });
   res.json({ message: 'Import discarded' });
 }));
 

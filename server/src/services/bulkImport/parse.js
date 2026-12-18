@@ -10,6 +10,7 @@ const review = require('../propertyVerification');
 const { parseTourEmbed } = require('../../utils/embed');
 const { HttpError } = require('../../utils/helpers');
 const { SHEETS, FORBIDDEN, headingKey, MEDIA_TYPES, DOC_TYPES } = require('./columns');
+const { matcher, referenceProblem, baseName, norm: pathNorm } = require('../importArchive/match');
 
 const IMAGE_FILE = /\.(jpe?g|png|webp|gif|avif)$/i;
 const DOCUMENT_FILE = /\.(pdf|jpe?g|png|webp)$/i;
@@ -44,7 +45,7 @@ function readLayout(workbook) {
     if (!rows) { fail(sheet.name, '', `The "${sheet.name}" sheet is missing.`); continue; }
     const [header, ...data] = rows;
     if (!header || header.number !== 1) { fail(sheet.name, '', `Row 1 of "${sheet.name}" must hold the column headings.`); continue; }
-    const columns = new Map(sheet.columns.map((c) => [headingKey(c.header), c]));
+    const columns = new Map(sheet.columns.flatMap((c) => [c.header, ...(c.also || [])].map((h) => [headingKey(h), c])));
     const at = [];
     const seen = new Set();
     header.cells.forEach((text, i) => {
@@ -297,21 +298,26 @@ function addMedia(group, row) {
     if (v.caption) note('warning', 'Caption', 'Captions are saved for pictures only.');
     return group.media.push({ kind: type.kind, url: url.href });
   }
-  if (v.url) return note('error', 'URL', 'Picture links are not downloaded. Remove the URL, give a File Name and upload the file after the import.');
-  if (!v.file_name) return note('error', 'File Name', 'Give the file name of the picture you will upload.');
-  if (/[\\/]/.test(v.file_name) || v.file_name.length > 200 || !IMAGE_FILE.test(v.file_name)) {
-    return note('error', 'File Name', 'Give a plain file name ending in .jpg, .png, .webp, .gif or .avif');
+  if (v.url) return note('error', 'URL', 'Picture links are not downloaded. Remove the URL, give a File Name and put the file in the ZIP.');
+  if (!v.file_name) return note('error', 'File Name', 'Give the file name of the picture inside the ZIP.');
+  if (referenceProblem(v.file_name) || !IMAGE_FILE.test(v.file_name)) {
+    return note('error', 'File Name', referenceProblem(v.file_name) || 'Give a file name ending in .jpg, .png, .webp, .gif or .avif');
   }
+  if (v.order !== undefined && !(Number.isInteger(v.order) && v.order >= 1 && v.order <= 999)) return note('error', 'Display Order', 'Use a whole number from 1');
+  const cover = v.is_cover ?? (!!type.cover && !unit && !group.media.some((m) => m.cover));
+  if (cover && unit) return note('error', 'Is Cover Image', 'The cover picture belongs to the building, not to a unit.');
+  if (v.is_cover && group.media.some((m) => m.coverAsked)) return note('error', 'Is Cover Image', 'Only one picture can be the cover.');
+  if (v.is_cover) for (const m of group.media) m.cover = false; // what is asked for wins over the media type
   if ((v.caption || '').length > 160) return note('error', 'Caption', 'Keep captions to 160 characters.');
   if (group.media.some((m) => m.kind === 'image' && m.unitKey === (unit?.key || null) && norm(m.fileName) === norm(v.file_name))) {
     return note('error', 'File Name', 'This file is listed twice for the same place.');
   }
   const sameTarget = group.media.filter((m) => m.kind === 'image' && m.unitKey === (unit?.key || null)).length;
   if (sameTarget >= (unit ? 20 : input.MAX_IMAGES)) return note('error', 'File Name', `Too many pictures (the limit is ${unit ? 20 : input.MAX_IMAGES}).`);
-  if (type.cover && group.media.some((m) => m.cover)) note('warning', 'Media Type', 'Only the first Parent Image becomes the cover picture.');
+  if (type.cover && v.is_cover === undefined && !cover && !unit) note('warning', 'Media Type', 'Only one picture becomes the cover.');
   return group.media.push({
     kind: 'image', fileName: v.file_name, category: type.category, caption: v.caption, label: row.values.media_type,
-    cover: !!type.cover && !unit && !group.media.some((m) => m.cover), unitKey: unit?.key || null, unitNumber: unit?.number,
+    cover, coverAsked: !!v.is_cover, order: v.order, row: row.number, unitKey: unit?.key || null, unitNumber: unit?.number,
   });
 }
 
@@ -319,15 +325,20 @@ function addDocument(group, row) {
   const sheet = SHEETS[3];
   const note = (level, field, message) => group.note(level, field, message, 'Documents', row.number);
   const v = typedRow(sheet, row, note);
-  if (!v.document_type || !v.reference || !v.file_name) return;
-  if (/:\/\/|^www\./i.test(v.reference) || /:\/\//.test(v.file_name)) return note('error', 'File Name', 'Do not put document links in the file. Give a file name and upload the document securely after the import.');
+  if (!v.document_type || !v.file_name) return;
+  v.reference ||= baseName(v.file_name.replace(/\\/g, '/'));
+  if (/:\/\/|^www\./i.test(v.reference) || /:\/\//.test(v.file_name)) return note('error', 'File Name', 'Do not put document links in the file. Give a file name and put the document in the ZIP.');
   if (v.reference.length > 120) return note('error', 'Document Reference', 'Keep the reference to 120 characters.');
-  if (/[\\/]/.test(v.file_name) || v.file_name.length > 200 || !DOCUMENT_FILE.test(v.file_name)) {
-    return note('error', 'File Name', 'Give a plain file name ending in .pdf, .jpg, .png or .webp');
+  if (referenceProblem(v.file_name) || !DOCUMENT_FILE.test(v.file_name)) {
+    return note('error', 'File Name', referenceProblem(v.file_name) || 'Give a file name ending in .pdf, .jpg, .png or .webp');
   }
+  if ((v.description || '').length > 300) return note('error', 'Document Description', 'Keep descriptions to 300 characters.');
+  if (group.documents.some((d) => pathNorm(d.fileName) === pathNorm(v.file_name))) return note('error', 'File Name', `"${v.file_name}" is listed twice for this property.`);
   if (group.documents.some((d) => norm(d.reference) === norm(v.reference))) return note('error', 'Document Reference', 'This reference is used twice for this building.');
   if (group.documents.length >= MAX_DOCUMENTS) return note('error', 'Document Reference', `A listing holds at most ${MAX_DOCUMENTS} documents.`);
-  return group.documents.push({ type: v.document_type, label: row.values.document_type, reference: v.reference, fileName: v.file_name });
+  return group.documents.push({
+    type: v.document_type, label: row.values.document_type, reference: v.reference, fileName: v.file_name, description: v.description, row: row.number,
+  });
 }
 
 /** Fills what the listing needs from its units, checks the whole listing with
@@ -402,14 +413,50 @@ async function findExisting(userId, groups) {
   }
 }
 
+/** Every named file is looked up in the ZIP; a group with one that cannot be used is held back. */
+function matchFiles(groups, manifest) {
+  const files = matcher(manifest, groups.map((g) => g.key));
+  const owners = new Map(); // zip path → the first group and row that used it
+  for (const g of groups) {
+    g.files = [];
+    const wanted = [
+      ...g.media.filter((m) => m.kind === 'image').map((m) => ({ item: m, sheet: 'Media', folder: 'media' })),
+      ...g.documents.map((d) => ({ item: d, sheet: 'Documents', folder: 'documents' })),
+    ];
+    const taken = new Set();
+    for (const { item, sheet, folder } of wanted) {
+      const allowed = folder === 'documents' ? ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'] : undefined;
+      let { file, error } = files.resolve(folder, item.fileName, g.key, allowed);
+      if (file) {
+        const place = `${item.unitKey || ''}|${file.path}`;
+        const owner = owners.get(file.path);
+        if (taken.has(place)) error = `"${item.fileName}" is listed twice for the same place`;
+        else if (owner && owner.group !== g) {
+          if (folder === 'documents') error = `"${item.fileName}" is already the document of "${owner.group.key}" (row ${owner.row}). A document belongs to one property`;
+          else g.note('warning', 'File Name', `"${item.fileName}" is also used by "${owner.group.key}".`, sheet, item.row);
+        }
+        taken.add(place);
+        if (!owner) owners.set(file.path, { group: g, row: item.row });
+      }
+      if (error) g.note('error', 'File Name', error, sheet, item.row);
+      else item.path = file.path;
+      g.files.push({
+        kind: folder === 'media' ? 'image' : 'document', sheet, row: item.row, name: item.fileName, path: file?.path || null, size: file?.size ?? null,
+        label: item.label, unit: item.unitNumber || null, order: item.order ?? null, cover: !!item.cover, ok: !error, error: error || null,
+      });
+    }
+  }
+  return files.stats();
+}
+
 const bhkMix = (list) => {
   const count = new Map();
   for (const u of list) if (u.data.bhk !== undefined) count.set(u.data.bhk, (count.get(u.data.bhk) || 0) + 1);
   return [...count].sort((a, b) => a[0] - b[0]).map(([bhk, n]) => ({ bhk, count: n }));
 };
 
-/** Map(sheet → rows) → { preview, issues, totals, payload }. */
-async function analyse(workbook, userId) {
+/** Map(sheet → rows), the ZIP's files → { preview, issues, totals, payload, zip }. */
+async function analyse(workbook, userId, manifest = []) {
   const sheets = readLayout(workbook);
   const issues = [];
   const groups = sheets.Properties.map((row) => propertyGroup(row, issues));
@@ -444,6 +491,7 @@ async function analyse(workbook, userId) {
   });
   attach('Media', addMedia);
   attach('Documents', addDocument);
+  const zipStats = matchFiles(groups, manifest);
 
   const seen = new Map();
   for (const g of groups) {
@@ -465,7 +513,7 @@ async function analyse(workbook, userId) {
     return {
       key: g.key, row: g.row, title: g.title, status, errors: g.errors, warnings: g.warnings,
       property_type: g.data.property_type || null, purpose: g.data.purpose || null, city: g.data.city || null, locality: g.data.locality || null,
-      price: g.data.price ?? null, media: g.media.length, documents: g.documents.length, existing: g.existing || null,
+      price: g.data.price ?? null, media: g.media.length, documents: g.documents.length, existing: g.existing || null, files: g.files,
       bhk_mix: bhkMix(g.unitRows),
       units: g.unitRows.map((u) => ({
         row: u.row, unit_number: u.number, bhk: u.data.bhk ?? null, area: u.data.builtUpArea ?? null, area_unit: u.data.areaUnit ?? null,
@@ -499,7 +547,7 @@ async function analyse(workbook, userId) {
   };
   const order = ['Properties', 'Units', 'Media', 'Documents'];
   issues.sort((a, b) => order.indexOf(a.sheet) - order.indexOf(b.sheet) || (a.row || 0) - (b.row || 0));
-  return { preview, issues: issues.slice(0, 3000), totals, payload, mediaTypes: MEDIA_TYPES, documentTypes: DOC_TYPES };
+  return { preview, issues: issues.slice(0, 3000), totals, payload, zip: zipStats, mediaTypes: MEDIA_TYPES, documentTypes: DOC_TYPES };
 }
 
 module.exports = { analyse, readLayout, publicHttps, readMap };

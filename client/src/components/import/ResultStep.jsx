@@ -42,7 +42,7 @@ function Files({ batch, onChanged }) {
       <div className="row-between">
         <div>
           <h3>Pictures and documents</h3>
-          <p className="muted small mt-1">{waiting.length ? `${waiting.length} file(s) named in your workbook are still to be uploaded.` : 'Every named file has been attached.'} Documents are stored privately.</p>
+          <p className="muted small mt-1">{waiting.length ? `${waiting.length} file(s) named in your workbook are still to be uploaded.` : 'Every named file of the imported properties has been attached.'} Documents are stored privately.</p>
         </div>
         {waiting.length > 0 && (
           <button type="button" className="btn btn-dark btn-sm" disabled={!!progress} onClick={() => many.current?.click()}>Choose files</button>

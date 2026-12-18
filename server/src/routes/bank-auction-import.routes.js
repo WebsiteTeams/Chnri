@@ -4,6 +4,9 @@
 // not exist. Imported listings go through the same verification as any other:
 // nothing in here approves or publishes.
 const crypto = require('crypto');
+const fsp = require('fs/promises');
+const os = require('os');
+const path = require('path');
 const router = require('express').Router();
 const multer = require('multer');
 const rateLimit = require('express-rate-limit');
@@ -14,7 +17,11 @@ const { requireAuth, requireRole, requireApproved } = require('../middleware/aut
 const { asyncHandler, HttpError, paginate } = require('../utils/helpers');
 const subscription = require('../services/subscription');
 const fields = require('../services/bankAuctionImport/fields');
-const { createFromFile, applyMapping, correctRow, settle } = require('../services/bankAuctionImport/batch');
+const { createFromFile, replaceSources, applyMapping, correctRow, settle } = require('../services/bankAuctionImport/batch');
+const { importUpload } = require('../services/importArchive/upload');
+const { openArchive } = require('../services/importArchive/zip');
+const originals = require('../services/importArchive/originals');
+const { sendOriginal } = require('../services/importArchive/download');
 const { run, claim, releaseStuck } = require('../services/bankAuctionImport/run');
 const { buildTemplate, buildReport, NAMES } = require('../services/bankAuctionImport/template');
 const { batchView, rowView, FILTERS, mappingView } = require('../services/bankAuctionImport/shape');
@@ -35,7 +42,6 @@ const uploadLimit = perAccount(Number(process.env.BANK_AUCTION_IMPORTS_PER_10_MI
 const actionLimit = perAccount(300, 'Too many requests. Please wait a moment.');
 
 const submitter = [requireAuth, requireRole(...subscription.SUBMIT_ROLES), requireApproved];
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FILE_BYTES, files: 1, fields: 5 } });
 const picture = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5 } });
 const pictureLimit = perAccount(600, 'Too many pictures at once. Please continue in a few minutes.');
 const IMAGE_EXT = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
@@ -85,23 +91,44 @@ router.get('/guide', ...submitter, (_req, res) => {
 
 /* ------------------------------------------------------------------ batches */
 
+const checkSheetSize = (sheet) => {
+  if (sheet.size > MAX_FILE_BYTES) throw new HttpError(413, 'The file is larger than 5 MB.');
+};
+
+/** The files of the ZIP at `zipPath`, checked and then thrown away: they are unpacked again to import. */
+async function zipFiles(zipPath) {
+  const archive = await openArchive(zipPath);
+  await archive.dispose();
+  return archive.files;
+}
+
 router.get('/', ...submitter, asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
   const [rows, total] = await Promise.all([
-    BankAuctionImport.find({ user: req.user._id, status: { $ne: 'cancelled' } }).select('-mapping').sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
+    BankAuctionImport.find({ user: req.user._id, status: { $ne: 'cancelled' } }).select('-mapping -manifest -refs').sort({ createdAt: -1 }).skip(offset).limit(limit).lean(),
     BankAuctionImport.countDocuments({ user: req.user._id, status: { $ne: 'cancelled' } }),
   ]);
   res.set('Cache-Control', 'no-store');
   res.json({ data: rows.map((b) => batchView(b)), page, limit, total, pages: Math.ceil(total / limit) });
 }));
 
-router.post('/', ...submitter, uploadLimit, upload.single('file'), asyncHandler(async (req, res) => {
-  if (!req.file) throw new HttpError(400, 'Choose an Excel (.xlsx) or CSV file to upload');
-  await subscription.assertCanSubmit(req.user); // refuses early, before anything is read
-  const fileName = req.file.originalname.replace(/[^\p{L}\p{N}._ ()-]/gu, '_').slice(-200);
-  const batch = await createFromFile({ user: req.user, fileName, buffer: req.file.buffer });
-  const stale = await BankAuctionImport.find({ user: req.user._id, status: { $in: ['uploaded', 'validated'] } }).sort({ createdAt: -1 }).skip(MAX_WAITING).select('_id').lean();
+/** refuses an account without a plan before its upload is read */
+const canSubmit = asyncHandler(async (req, _res, next) => { await subscription.assertCanSubmit(req.user); next(); });
+
+router.post('/', ...submitter, uploadLimit, canSubmit, importUpload, asyncHandler(async (req, res) => {
+  if (!req.sheet) throw new HttpError(400, 'Choose an Excel (.xlsx) or CSV file to upload');
+  if (!req.archive) throw new HttpError(400, 'Choose the ZIP file with the pictures and documents');
+  checkSheetSize(req.sheet);
+  const fileName = req.sheet.name;
+  const buffer = await fsp.readFile(req.sheet.path);
+  const archive = await zipFiles(req.archive.path);
+  await originals.purge(BankAuctionImport, req.user._id);
+  const kept = { file: await originals.save(req.sheet.path, fileName), zip: await originals.save(req.archive.path, req.archive.name) };
+  const batch = await createFromFile({ user: req.user, fileName, buffer, archive, originals: kept })
+    .catch(async (e) => { await originals.remove(kept.file, kept.zip); throw e; });
+  const stale = await BankAuctionImport.find({ user: req.user._id, status: { $in: ['uploaded', 'validated'] } }).sort({ createdAt: -1 }).skip(MAX_WAITING).select('_id originals').lean();
   if (stale.length) {
+    for (const s of stale) await originals.remove(s.originals?.file, s.originals?.zip);
     await BankAuctionImportRow.deleteMany({ batch: { $in: stale.map((s) => s._id) } });
     await BankAuctionImport.deleteMany({ _id: { $in: stale.map((s) => s._id) } });
   }
@@ -113,6 +140,31 @@ router.post('/', ...submitter, uploadLimit, upload.single('file'), asyncHandler(
 router.get('/:id', ...submitter, load, asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json({ data: await detail(req.batch, req.user) });
+}));
+
+/** Replaces the sheet, the ZIP or both of an import not yet started, and checks again. */
+router.put('/:id/sources', ...submitter, uploadLimit, load, importUpload, asyncHandler(async (req, res) => {
+  const b = req.batch;
+  if (!['uploaded', 'validated'].includes(b.status) || !b.originals) throw new HttpError(409, 'Files can only be replaced before the import starts');
+  if (!req.sheet && !req.archive) throw new HttpError(400, 'Choose the file to replace');
+  if (req.sheet) checkSheetSize(req.sheet);
+  const sheet = req.sheet && { fileName: req.sheet.name, buffer: await fsp.readFile(req.sheet.path) };
+  const archive = req.archive && await zipFiles(req.archive.path);
+  const before = b.toObject().originals;
+  const added = {
+    ...(req.sheet ? { file: await originals.save(req.sheet.path, req.sheet.name) } : {}),
+    ...(req.archive ? { zip: await originals.save(req.archive.path, req.archive.name) } : {}),
+  };
+  await replaceSources(b, { sheet, archive, originals: { ...before, ...added } })
+    .catch(async (e) => { await originals.remove(added.file, added.zip); throw e; });
+  await originals.remove(added.file && before.file, added.zip && before.zip);
+  await audit(req.user, 'bank_auction_import_files_replaced', b.reference);
+  res.json({ data: await detail(await BankAuctionImport.findById(b._id), req.user) });
+}));
+
+/** The uploaded sheet or ZIP again, for the account that uploaded it. */
+router.get('/:id/originals/:kind', ...submitter, load, asyncHandler(async (req, res) => {
+  await sendOriginal(req, res, req.batch, 'bank_auction_import_original_downloaded');
 }));
 
 router.get('/:id/rows', ...submitter, load, asyncHandler(async (req, res) => {
@@ -233,7 +285,8 @@ router.post('/:id/confirm', ...submitter, actionLimit, load, asyncHandler(async 
   res.status(202).json({ data: await detail(claimed, req.user) });
 
   // after the reply: the page follows the progress saved in the batch
-  setImmediate(() => run(b._id, req.user).catch(async (err) => {
+  const base = `${req.protocol}://${req.get('host')}`;
+  setImmediate(() => run(b._id, req.user, base).catch(async (err) => {
     console.error(`[bank-auction import ${b.reference}] stopped:`, err.message);
     await BankAuctionImport.updateOne({ _id: b._id }, { $set: { status: 'failed', completedAt: new Date() } }).catch(() => {});
   }));
@@ -243,6 +296,9 @@ router.delete('/:id', ...submitter, load, asyncHandler(async (req, res) => {
   const done = await BankAuctionImport.updateOne({ _id: req.batch._id, status: { $in: ['uploaded', 'validated'] } }, { $set: { status: 'cancelled' } });
   if (!done.matchedCount) throw new HttpError(409, 'Only an import that has not been started can be discarded');
   await BankAuctionImportRow.deleteMany({ batch: req.batch._id });
+  const kept = req.batch.toObject().originals;
+  await originals.remove(kept?.file, kept?.zip);
+  await BankAuctionImport.updateOne({ _id: req.batch._id }, { $unset: { 'originals.file.fileKey': 1, 'originals.zip.fileKey': 1 } });
   await audit(req.user, 'bank_auction_import_discarded', req.batch.reference);
   res.json({ message: 'Import discarded' });
 }));

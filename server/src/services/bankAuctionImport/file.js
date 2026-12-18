@@ -3,10 +3,11 @@
 const { readWorkbook, LIMITS: XLSX } = require('../../utils/xlsx');
 const { parseCsv } = require('../../utils/csv');
 const { HttpError } = require('../../utils/helpers');
+const { readSheets } = require('./references');
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = Number(process.env.BANK_AUCTION_IMPORT_MAX_ROWS) || 500;
-const SKIP_SHEETS = ['instructions', 'field guide', 'guide', 'example', 'examples', 'readme'];
+const SKIP_SHEETS = ['instructions', 'field guide', 'guide', 'example', 'examples', 'readme', 'media', 'documents'];
 
 const bad = (message, status = 400) => new HttpError(status, message);
 
@@ -40,8 +41,10 @@ function readFile(buffer, fileName) {
   const type = kindOf(fileName, buffer);
 
   let table; // [{ number, cells }]
+  let refs = []; // the Media and Documents sheets
   if (type === 'xlsx') {
     const book = readWorkbook(buffer);
+    refs = readSheets(book);
     const sheets = [...book].filter(([name, rows]) => rows.length && !SKIP_SHEETS.includes(name.trim().toLowerCase()));
     const chosen = sheets.find(([name]) => name.trim().toLowerCase() === 'auctions') || sheets[0];
     if (!chosen) throw bad('The workbook has no sheet with data. Use the template\'s "Auctions" sheet.');
@@ -59,7 +62,7 @@ function readFile(buffer, fileName) {
     .filter((r) => r.cells.some(Boolean));
   if (!rows.length) throw bad('The file has headings but no rows to import.', 422);
   if (rows.length > MAX_ROWS) throw bad(`The file has ${rows.length} rows; at most ${MAX_ROWS} can be imported at once. Split it and import it in parts.`, 422);
-  return { type, headers, rows };
+  return { type, headers, rows, refs };
 }
 
 module.exports = { readFile, kindOf, MAX_ROWS, MAX_FILE_BYTES, XLSX };

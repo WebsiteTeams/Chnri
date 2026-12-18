@@ -51,7 +51,7 @@ export default function BulkImport() {
       <div className="row-between">
         <div>
           <h2>Bulk Import Properties</h2>
-          <p className="muted small mt-1">Add many properties, and buildings with all their flats, from one Excel workbook.</p>
+          <p className="muted small mt-1">Add many properties, and buildings with all their flats, from an Excel workbook and a ZIP of their files.</p>
         </div>
         <Link to="/dashboard/property/imports" className="btn btn-outline btn-sm">View Import History</Link>
       </div>
@@ -64,7 +64,7 @@ export default function BulkImport() {
       {id && !current && !error && <div className="stack"><div className="skel" style={{ height: 90 }} /><div className="skel" style={{ height: 220 }} /></div>}
       {id && !current && error && <LoadError title="We could not load this import" message={error} onRetry={load} />}
 
-      {current?.status === 'validated' && <PreviewStep key={current.id} batch={current} onConfirmed={show} onRestart={restart} />}
+      {current?.status === 'validated' && <PreviewStep key={current.id} batch={current} onConfirmed={show} onRestart={restart} onChecked={setBatch} />}
       {current?.status === 'cancelled' && (
         <section className="card card-p"><p>This upload was discarded; nothing was imported.</p><button type="button" className="btn btn-primary mt-2" onClick={restart}>Upload a workbook</button></section>
       )}

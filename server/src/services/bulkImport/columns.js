@@ -12,6 +12,12 @@ const DOC_TYPES = {
   'Authorization Letter': 'authorisation_letter',
 };
 
+// other words people use for a document type
+const DOC_ALIASES = {
+  'title deed': 'sale_deed', approval: 'building_approval', 'layout approval': 'approved_layout', ec: 'encumbrance_certificate',
+  'authorisation letter': 'authorisation_letter', 'rera certificate': 'rera_certificate', other: 'other',
+};
+
 const PROPERTY_TYPE = {
   Apartment: 'apartment', Villa: 'villa', 'Independent House': 'independent-house', 'Plot / Land': 'plot',
   'Office Space': 'office', 'Shop / Showroom': 'shop', Warehouse: 'warehouse', 'Farm House': 'farmhouse',
@@ -30,6 +36,10 @@ const YES_NO = { Yes: true, No: false };
 
 const MEDIA_TYPES = {
   'Parent Image': { kind: 'image', category: 'exterior', cover: true },
+  Cover: { kind: 'image', category: 'exterior', cover: true },
+  Interior: { kind: 'image', category: 'interior' },
+  Exterior: { kind: 'image', category: 'exterior' },
+  Gallery: { kind: 'image', category: 'gallery' },
   'Gallery Image': { kind: 'image', category: 'gallery' },
   'Interior Image': { kind: 'image', category: 'interior' },
   'Exterior Image': { kind: 'image', category: 'exterior' },
@@ -118,20 +128,26 @@ const UNIT_COLUMNS = [
   c('Unit-specific Amenities', 'amenities', { type: 'list', to: 'amenities', width: 30 }),
 ];
 
+// the key column of the Media and Documents sheets; older templates call it "Parent Property Key"
+const recordKey = () => c('Import Property Key', 'parent', { required: true, width: 20, also: ['Parent Property Key'], help: 'The key on the Properties sheet' });
+
 const MEDIA_COLUMNS = [
-  c('Parent Property Key', 'parent', { required: true, width: 20 }),
+  recordKey(),
   c('Unit Number', 'unit_number', { help: 'Only for a picture of one unit' }),
   c('Media Type', 'media_type', { required: true, choices: MEDIA_TYPES, width: 18 }),
-  c('File Name', 'file_name', { help: 'Pictures: the file you will upload after the import, e.g. front.jpg', width: 28 }),
+  c('File Name', 'file_name', { help: 'Pictures: the file inside the ZIP\'s media folder, e.g. front.jpg or SKY-01/front.jpg', width: 30 }),
+  c('Display Order', 'order', { type: 'number', help: '1 is shown first' }),
+  c('Is Cover Image', 'is_cover', { choices: YES_NO, aliases: { true: true, false: false, 1: true, 0: false }, help: 'Yes / true for the one cover picture' }),
   c('URL', 'url', { help: 'Only for Video and 360 View (https). Picture links are not downloaded', width: 40 }),
   c('Caption', 'caption', { width: 30 }),
 ];
 
 const DOCUMENT_COLUMNS = [
-  c('Parent Property Key', 'parent', { required: true, width: 20 }),
-  c('Document Type', 'document_type', { required: true, choices: DOC_TYPES, width: 24 }),
-  c('Document Reference', 'reference', { required: true, help: 'Your own label for this document, e.g. DOC-SKY-01', width: 22 }),
-  c('File Name', 'file_name', { required: true, help: 'The PDF or image you will upload securely after the import', width: 28 }),
+  recordKey(),
+  c('File Name', 'file_name', { required: true, help: 'The PDF or image inside the ZIP\'s documents folder', width: 30 }),
+  c('Document Type', 'document_type', { required: true, choices: DOC_TYPES, aliases: DOC_ALIASES, width: 24 }),
+  c('Document Description', 'description', { help: 'Private. Shown to you and the reviewers', width: 34 }),
+  c('Document Reference', 'reference', { help: 'Your own label, e.g. DOC-SKY-01. Needed only for an authorization letter named on the Properties sheet', width: 22 }),
 ];
 
 const SHEETS = [

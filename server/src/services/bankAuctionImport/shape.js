@@ -14,6 +14,11 @@ function batchView(b, extra = {}) {
     totals: { rows: t.rows || 0, valid: t.valid || 0, invalid: t.invalid || 0, duplicate: t.duplicate || 0, imported: t.imported || 0, failed: t.failed || 0 },
     progress: { done: b.processed || 0, of: b.toProcess || 0 },
     attempts: b.attempts || 0,
+    fileSize: b.originals?.file?.size ?? null, zipName: b.originals?.zip?.name || null, zipSize: b.originals?.zip?.size ?? null,
+    originalsKept: !!b.originals?.zip?.fileKey,
+    zip: b.zip?.total_files !== undefined ? b.zip : null,
+    refProblems: b.refProblems || [],
+    validation: !b.totals?.invalid && !b.refProblems?.length ? 'passed' : b.totals?.valid || b.totals?.imported ? 'passed_with_errors' : 'failed',
     canRetry: ['partial', 'failed'].includes(b.status) || stalled(b),
     ...extra,
   };
@@ -21,7 +26,8 @@ function batchView(b, extra = {}) {
 
 /** One row, for the preview table and the batch report. */
 const rowView = (r) => ({
-  row: r.row, status: r.status, errors: (r.problems || []).map((e) => ({ field: e.field, message: e.message })),
+  row: r.row, status: r.status, errors: [...(r.problems || []), ...(r.fileProblems || [])].map((e) => ({ field: e.field, message: e.message })),
+  files: (r.files || []).map((f) => ({ kind: f.kind, name: f.name, path: f.path, size: f.size, order: f.order, cover: !!f.cover, docKind: f.docKind || null })),
   duplicate: r.duplicate ? { kind: r.duplicate.kind, row: r.duplicate.row ?? null, title: r.duplicate.title || null, listingId: id(r.duplicate.listing) } : null,
   values: r.values || {}, message: r.message || null, details: detailsOf(r), listingId: id(r.listing),
 });

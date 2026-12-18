@@ -5,6 +5,7 @@ const { BankAuctionImport, BankAuctionImportRow } = require('../../models/BankAu
 const { BankAuctionProperty } = require('../../models/BankAuction');
 const fields = require('./fields');
 const { readFile } = require('./file');
+const references = require('./references');
 
 const newReference = () => `BAI-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -20,7 +21,9 @@ const standing = (keys) => BankAuctionProperty.find({
  */
 async function settle(batchId) {
   const rows = await BankAuctionImportRow.find({ batch: batchId }).sort({ row: 1 });
-  const keys = [...new Set(rows.filter((r) => !r.problems.length && r.dedupeKey).map((r) => r.dedupeKey))];
+  await matchFiles(batchId, rows);
+  const flawed = (r) => r.problems.length || r.fileProblems?.length;
+  const keys = [...new Set(rows.filter((r) => !flawed(r) && r.dedupeKey).map((r) => r.dedupeKey))];
   const onSite = new Map();
   for (const l of keys.length ? await standing(keys) : []) {
     // a listing this very batch made for this very row (a run that stopped before noting it) is not a rival
@@ -33,7 +36,7 @@ async function settle(batchId) {
   for (const r of rows) {
     if (r.status === 'imported' || r.status === 'importing') { if (r.dedupeKey) seen.set(r.dedupeKey, r.row); continue; }
     let status; let duplicate = null;
-    if (r.problems.length) status = 'invalid';
+    if (flawed(r)) status = 'invalid';
     else if (r.dedupeKey && onSite.has(r.dedupeKey)) {
       status = 'duplicate'; duplicate = { kind: 'existing', listing: onSite.get(r.dedupeKey)._id, title: onSite.get(r.dedupeKey).property?.title };
     } else if (r.dedupeKey && seen.has(r.dedupeKey)) { status = 'duplicate'; duplicate = { kind: 'file', row: seen.get(r.dedupeKey) }; }
@@ -45,6 +48,22 @@ async function settle(batchId) {
   }
   if (ops.length) await BankAuctionImportRow.bulkWrite(ops, { ordered: false });
   return totalsOf(batchId);
+}
+
+/** Looks every named picture and document up in the batch's ZIP, and notes the result on each row. */
+async function matchFiles(batchId, rows) {
+  const batch = await BankAuctionImport.findById(batchId).select('manifest refs zip').lean();
+  if (!batch?.manifest) return; // uploaded before ZIP files were part of an import
+  const result = references.check(rows.map((r) => ({ row: r.row, values: r.values, refused: r.problems.map((p) => p.field) })), batch.refs || [], batch.manifest || []);
+  const ops = [];
+  for (const r of rows) {
+    if (r.status === 'imported' || r.status === 'importing') continue;
+    const found = result.byRow.get(r.row);
+    r.set({ files: found.files, fileProblems: found.problems });
+    ops.push({ updateOne: { filter: { _id: r._id }, update: { $set: { files: found.files, fileProblems: found.problems } } } });
+  }
+  if (ops.length) await BankAuctionImportRow.bulkWrite(ops, { ordered: false });
+  await BankAuctionImport.updateOne({ _id: batchId }, { $set: { zip: result.zip, refProblems: result.loose } });
 }
 
 /** Row counts by status. */
@@ -65,23 +84,56 @@ function verdict(values) {
   return { problems: v.errors, dedupeKey: v.dedupeKey };
 }
 
-/** Stores a parsed file as a new batch with its rows, mapped by column name. */
-async function createFromFile({ user, fileName, buffer }) {
-  const file = readFile(buffer, fileName);
+/** The sheet's part of a batch: headings, mapping and the Media and Documents lines. */
+function sheetFields(file, buffer, fileName) {
   const mapping = fields.autoMap(file.headers);
-  const batch = await BankAuctionImport.create({
-    user: user._id, reference: newReference(), fileName, fileType: file.type,
-    fileHash: crypto.createHash('sha256').update(buffer).digest('hex'),
-    headers: file.headers, mapping, status: 'uploaded',
-  });
+  return {
+    fileName, fileType: file.type, fileHash: crypto.createHash('sha256').update(buffer).digest('hex'),
+    headers: file.headers, mapping, refs: file.refs,
+  };
+}
+
+async function insertRows(batch, file, mapping) {
   await BankAuctionImportRow.insertMany(file.rows.map((r) => {
     const values = fields.valuesFromCells(r.cells, mapping);
-    return { batch: batch._id, user: user._id, row: r.number, original: r.cells, values, status: 'invalid', ...verdict(values) };
+    return { batch: batch._id, user: batch.user, row: r.number, original: r.cells, values, status: 'invalid', ...verdict(values) };
   }), { ordered: true });
-  await settle(batch._id);
-  // headings that already match every required column go straight to the preview
-  if (!fields.missingRequired(mapping).length) await BankAuctionImport.updateOne({ _id: batch._id }, { $set: { status: 'validated' } });
+}
+
+/** headings that already match every required column go straight to the preview */
+async function settleNew(batchId, mapping) {
+  await settle(batchId);
+  await BankAuctionImport.updateOne({ _id: batchId }, { $set: { status: fields.missingRequired(mapping).length ? 'uploaded' : 'validated' } });
+}
+
+const manifestOf = (files) => files.map(({ path, folder, size, type, problem }) => ({ path, folder, size, type, problem }));
+
+/** Stores a parsed file as a new batch with its rows, mapped by column name. `archive`: the ZIP's files. */
+async function createFromFile({ user, fileName, buffer, archive, originals }) {
+  const file = readFile(buffer, fileName);
+  const sheet = sheetFields(file, buffer, fileName);
+  const batch = await BankAuctionImport.create({
+    user: user._id, reference: newReference(), ...sheet, status: 'uploaded', originals, manifest: manifestOf(archive),
+  });
+  await insertRows(batch, file, sheet.mapping);
+  await settleNew(batch._id, sheet.mapping);
   return batch;
+}
+
+/** Replaces the sheet, the ZIP or both of a batch not yet started, and checks again. */
+async function replaceSources(batch, { sheet, archive, originals }) {
+  const set = { originals };
+  if (archive) set.manifest = manifestOf(archive);
+  let mapping = batch.mapping || {};
+  if (sheet) {
+    const file = readFile(sheet.buffer, sheet.fileName); // refused before anything is touched
+    Object.assign(set, sheetFields(file, sheet.buffer, sheet.fileName));
+    mapping = set.mapping;
+    await BankAuctionImportRow.deleteMany({ batch: batch._id });
+    await insertRows(batch, file, mapping);
+  }
+  await BankAuctionImport.updateOne({ _id: batch._id }, { $set: set });
+  await settleNew(batch._id, mapping);
 }
 
 /** Applies a column mapping to every row that has not been imported. Corrections typed earlier are replaced. */
@@ -115,4 +167,4 @@ async function correctRow(batch, rowNumber, patch) {
   return BankAuctionImportRow.findById(row._id).lean();
 }
 
-module.exports = { createFromFile, applyMapping, correctRow, settle, totalsOf, newReference };
+module.exports = { createFromFile, replaceSources, applyMapping, correctRow, settle, totalsOf, newReference };

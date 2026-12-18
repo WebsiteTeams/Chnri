@@ -108,3 +108,16 @@ export function toQuery(values) {
   for (const [k, v] of Object.entries(values)) if (v !== '' && v !== undefined && v !== null) p.set(k, v);
   return p;
 }
+
+/** How close an upcoming auction is, in words, for the list card. Calendar days
+ *  on the visitor's clock; anything not upcoming or live gets no label. */
+export function timeLeftLabel(startAt, status, now = Date.now()) {
+  if (status === 'LIVE') return 'Bidding open';
+  if (status !== 'UPCOMING' || !startAt) return '';
+  const midnight = (t) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(startAt) - midnight(now)) / 86400000);
+  if (days < 0) return '';
+  if (days === 0) return 'Auction today';
+  if (days === 1) return 'Auction tomorrow';
+  return `In ${days} days`;
+}

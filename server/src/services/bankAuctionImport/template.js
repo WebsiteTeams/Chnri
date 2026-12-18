@@ -2,6 +2,7 @@
 const { writeWorkbook } = require('../../utils/xlsx');
 const { toCsv, safeCell } = require('../../utils/csv');
 const { FIELDS, EXAMPLE_ROW, EXAMPLE_MARK } = require('./fields');
+const { SHEETS } = require('./references');
 
 const NAMES = { xlsx: 'RNI_Bank_Auction_Import_Template.xlsx', csv: 'RNI_Bank_Auction_Import_Template.csv' };
 const heading = (d) => (d.required ? `${d.header} *` : d.header);
@@ -13,7 +14,10 @@ const INSTRUCTIONS = [
   'Columns marked * are required. The "Field guide" below lists every column, what it accepts and an example. The "Example" sheet shows one complete row.',
   'Delete the example row (if you copy it) before uploading: it is refused on purpose so it can never be imported by mistake.',
   'Dates: 2027-02-10 or 10/02/2027. Times: 11:00 or 2:30 PM (format the time column as Text). Amounts: rupees, digits only.',
-  'Photos: put web links in Image URLs, and/or list picture file names in Image Files (e.g. front.jpg; hall.jpg). After the import you are asked to select those files from your computer and they are attached to the right listing by name.',
+  'You upload two files: this sheet and one ZIP holding pictures in a media/ folder and documents in a documents/ folder. ZIP limits: 100 MB, 2000 files.',
+  'Pictures: web links go in Image URLs. Files in the ZIP are named on the Media sheet (Auction Key, File Name, Display Order, Is Cover Image) or in the Image Files column (e.g. front.jpg; hall.jpg).',
+  'Documents: name them on the Documents sheet or in the Document Files column. They are stored privately. A CSV has no sheets, so use the two columns.',
+  'The Auction Key on the Media and Documents sheets is the Auction Key column of the Auctions sheet, or the Auction Notice Number when that is empty.',
   'Never start a cell with = + - or @. Such cells are refused because a spreadsheet could run them as a formula.',
   'The same bank and auction notice number is the same auction: a row that repeats one already on RNI, or one earlier in the same file, is held back as a duplicate and never overwrites anything.',
   'Each imported row uses one Bank Auction listing from your plan. Imported listings are never published automatically: they wait for RNI verification, and a reviewer may ask you to add the notice documents and photos.',
@@ -34,6 +38,7 @@ function buildTemplate(format = 'xlsx') {
       lists: FIELDS.map((d, column) => d.choices && d.choices.join(',').length < 250 && { column, values: d.choices }).filter(Boolean),
       rows: [FIELDS.map(heading)],
     },
+    ...Object.entries(SHEETS).map(([name, columns]) => ({ name, widths: columns.map((c) => Math.max(18, c.length + 6)), rows: [columns] })),
     { name: 'Example', widths: FIELDS.map((d) => Math.max(16, d.header.length + 6)), rows: [FIELDS.map(heading), exampleRow()] },
   ]);
 }
@@ -42,7 +47,8 @@ const REPORT_HEAD = ['Row', 'Result', 'Details'];
 const label = { invalid: 'Invalid', duplicate: 'Duplicate', failed: 'Failed', imported: 'Imported', valid: 'Ready', importing: 'Processing' };
 
 function detailsOf(r) {
-  if (r.problems?.length) return r.problems.map((e) => e.message).join('; ');
+  const problems = [...(r.problems || []), ...(r.fileProblems || [])];
+  if (problems.length) return problems.map((e) => e.message).join('; ');
   if (r.duplicate?.kind === 'existing') return `Already listed on RNI${r.duplicate.title ? `: ${r.duplicate.title}` : ''}`;
   if (r.duplicate?.kind === 'file') return `Same bank and notice number as row ${r.duplicate.row} of this file`;
   return r.message || '';

@@ -14,11 +14,11 @@ const LINKS = [
   { to: '/properties?purpose=sale', label: 'Buy' },
   { to: '/properties?purpose=rent', label: 'Rent' },
   { to: '/projects', label: 'New Projects' },
-  { to: '/bank-auction-properties', label: 'Bank Auction Properties' },
   { to: '/agents', label: 'Agents' },
   { to: '/builders', label: 'Builders' },
   { to: '/services', label: 'Services' },
   { to: '/jobs', label: 'Jobs' },
+  { to: '/community', label: 'Community' },
 ];
 
 export default function Navbar() {
@@ -29,6 +29,8 @@ export default function Navbar() {
   const ref = useRef(null);
   const nav = useNavigate();
   const loc = useLocation();
+  // staff accounts have no Community; visitors can read the posts
+  const links = ['employee', 'telecaller'].includes(user?.role) ? LINKS.filter((l) => l.to !== '/community') : LINKS;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -77,7 +79,7 @@ export default function Navbar() {
           <Logo />
 
           <nav className="nav-links">
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <NavLink key={l.to} to={l.to} className={() => (isOn(l.to) ? 'active' : '')}>{l.label}</NavLink>
             ))}
           </nav>
@@ -150,7 +152,7 @@ export default function Navbar() {
                 <X />
               </button>
             </div>
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <NavLink key={l.to} to={l.to} className={() => (isOn(l.to) ? 'active' : '')}>{l.label}</NavLink>
             ))}
             <hr style={{ border: 'none', borderTop: '1px solid var(--line)', margin: '10px 0' }} />

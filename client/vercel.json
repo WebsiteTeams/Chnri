@@ -5,11 +5,11 @@
       "destination": "https://nri-0iyj.onrender.com/api/seo/sitemap.xml"
     },
     {
-      "source": "/(about|account|agents|bank-auction-properties|builders|contact|dashboard|embed|forgot-password|jobs|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)",
+      "source": "/(about|account|agents|bank-auction-properties|builders|community|contact|dashboard|embed|forgot-password|jobs|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)",
       "destination": "/index.html"
     },
     {
-      "source": "/(about|account|agents|bank-auction-properties|builders|contact|dashboard|embed|forgot-password|jobs|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)/(.*)",
+      "source": "/(about|account|agents|bank-auction-properties|builders|community|contact|dashboard|embed|forgot-password|jobs|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)/(.*)",
       "destination": "/index.html"
     }
   ],

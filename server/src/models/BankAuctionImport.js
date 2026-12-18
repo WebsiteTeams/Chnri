@@ -18,6 +18,12 @@ const batchSchema = new Schema({
   mapping: { type: Schema.Types.Mixed, default: {} }, // { fieldKey: column index }
   status: { type: String, enum: BATCH_STATUSES, default: 'uploaded', index: true },
   totals: { type: Schema.Types.Mixed, default: {} }, // { rows, valid, invalid, duplicate, imported, failed }
+  // the uploaded sheet and ZIP, kept encrypted: { file, zip } (services/importArchive/originals)
+  originals: { type: Schema.Types.Mixed },
+  manifest: { type: [Schema.Types.Mixed], default: undefined }, // what the ZIP held: path, size, type, problem
+  refs: { type: [Schema.Types.Mixed], default: undefined }, // the Media and Documents sheet lines
+  refProblems: { type: [Schema.Types.Mixed], default: undefined }, // lines that belong to no row
+  zip: { type: Schema.Types.Mixed }, // counts and names for the validation summary
   processed: { type: Number, default: 0 },
   toProcess: { type: Number, default: 0 },
   attempts: { type: Number, default: 0 },
@@ -36,6 +42,8 @@ const rowSchema = new Schema({
   status: { type: String, enum: ROW_STATUSES, default: 'invalid' },
   problems: { type: [new Schema({ field: String, message: String }, { _id: false })], default: [] },
   dedupeKey: String,
+  files: { type: [Schema.Types.Mixed], default: undefined }, // the ZIP's files this row gets
+  fileProblems: { type: [new Schema({ field: String, message: String }, { _id: false })], default: undefined },
   duplicate: { type: new Schema({ kind: { type: String, enum: ['file', 'existing'] }, row: Number, listing: Schema.Types.ObjectId, title: String }, { _id: false }) },
   listingId: Schema.Types.ObjectId, // chosen when the row is first claimed, so a retry reuses it
   listing: { type: Schema.Types.ObjectId, ref: 'BankAuctionProperty' },

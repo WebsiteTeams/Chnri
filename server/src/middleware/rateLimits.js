@@ -27,6 +27,12 @@ const DEFAULTS = {
   JOB_APPLY_MOBILE: [4, 60], // …and per mobile number, so one person cannot be spammed with applications or spam one employer
   JOB_POST: [20, 60],      // new / edited requirements per account
   JOB_REPORT: [10, 60],    // reports of a requirement, per address
+  COMMUNITY_POST: [15, 60],     // community posts and edits, per account
+  COMMUNITY_MEDIA: [30, 60],    // image uploads
+  COMMUNITY_COMMENT: [30, 10],
+  COMMUNITY_CONNECT: [30, 60],  // connection requests
+  COMMUNITY_REPORT: [15, 60],
+  COMMUNITY_REACT: [200, 10],   // likes and saves
 };
 
 function setting(name, which) {
@@ -90,4 +96,7 @@ const jobApplyByMobile = limiter('JOB_APPLY_MOBILE', { key: mobileKey, message: 
 const jobPosting = limiter('JOB_POST', { key: accountKey, message: 'You have posted or edited a lot of requirements. Please try again later.' });
 const jobReporting = limiter('JOB_REPORT', { message: 'Too many reports from this address. Please try again later.' });
 
-module.exports = { jobApplyByIp, jobApplyByMobile, jobPosting, jobReporting, leadSubmission, contactReveal, publicProfile, registration, passwordChange, recovery, resetAttempt, DEFAULTS };
+const communityLimit = Object.fromEntries(['post', 'media', 'comment', 'connect', 'report', 'react']
+  .map((n) => [n, limiter(`COMMUNITY_${n.toUpperCase()}`, { key: accountKey, message: 'You are doing that too often. Please wait a little.' })]));
+
+module.exports = { communityLimit, jobApplyByIp, jobApplyByMobile, jobPosting, jobReporting, leadSubmission, contactReveal, publicProfile, registration, passwordChange, recovery, resetAttempt, DEFAULTS };

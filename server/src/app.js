@@ -111,6 +111,7 @@ app.use('/api/admin/properties', require('./routes/admin-properties.routes'));
 app.use('/api/admin/jobs', require('./routes/admin-jobs.routes'));
 app.use('/api/admin/faira', require('./routes/admin-faira.routes'));
 app.use('/api/admin/video-studio', require('./routes/admin-video-studio.routes'));
+app.use('/api/admin/community', require('./routes/admin-community.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/stats', require('./routes/stats.routes'));
 app.use('/api/home', require('./routes/home.routes'));
@@ -123,6 +124,7 @@ app.use('/api/bots', require('./routes/bot.routes'));
 app.use('/api/upload', require('./routes/upload.routes'));
 app.use('/api/rentals', require('./routes/rental.routes'));
 app.use('/api/telecalling', require('./routes/telecalling.routes'));
+app.use('/api/community', require('./routes/community.routes'));
 
 app.use((_req, res) => res.status(404).json({ message: 'Route not found' }));
 
