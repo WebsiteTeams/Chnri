@@ -323,6 +323,73 @@ describe('notice, advance booking, transfer and move-out', () => {
   });
 });
 
+describe('closed enquiries, archived properties and dates', () => {
+  const lead = async (property, phone, extra = {}) => ok(await post(o('/leads'), { property_id: property, name: 'Visitor', phone, ...extra }), 201).data.id;
+  const visit = async (id) => ok(await post(o(`/leads/${id}/visits`), { scheduled_at: ahead(48) }), 201).data;
+  const status = async (id) => (await c.RentalVisit.findById(id).lean()).status;
+  const today = async () => ok(await get(o('/today'))).data;
+
+  test('a lost or booked enquiry leaves no visit behind', async () => {
+    const before = (await today()).upcoming_visits;
+    const lost = await lead(s.a, '9840066001');
+    const first = await visit(lost);
+    ok(await post(o(`/leads/${lost}/stage`), { stage: 'lost', reason: 'Too far' }));
+    assert.equal(await status(first.id), 'cancelled');
+
+    const booked = await lead(s.a, '9840066002');
+    const second = await visit(booked);
+    const person = ok(await post(o(`/leads/${booked}/tenant`)), 201).data;
+    const free = ok(await get(o(`/vacancies?property=${s.a}&for=booking`))).data[0];
+    const booking = ok(await post(o('/bookings'), { tenant_id: person.id, bed_id: free.id, move_in_date: ymd(1), lead_id: booked }), 201).data;
+    assert.equal(await status(second.id), 'cancelled');
+    assert.equal((await post(o(`/leads/${booked}/visits`), { scheduled_at: ahead(48) })).status, 409);
+    assert.equal((await today()).upcoming_visits, before);
+    ok(await post(o(`/bookings/${booking.id}/cancel`), { reason: 'test' }));
+  });
+
+  test('a visit cannot be rescheduled into the past', async () => {
+    const id = await lead(s.a, '9840066003');
+    const made = await visit(id);
+    assert.equal((await put(o(`/visits/${made.id}`), { scheduled_at: ahead(-48) })).status, 422);
+    ok(await put(o(`/visits/${made.id}`), { scheduled_at: ahead(72) }));
+    ok(await put(o(`/visits/${made.id}`), { status: 'cancelled' }));
+  });
+
+  test('notice moves with the tenant on transfer', async () => {
+    const person = await tenant('Mover');
+    const free = ok(await get(o(`/vacancies?property=${s.a}&for=move`))).data;
+    const stay = ok(await post(o(`/tenants/${person.id}/move-in`), { bed_id: free[0].id }), 201).data;
+    ok(await post(o(`/stays/${stay.id}/notice`), { expected_move_out: ymd(9) }));
+    const moved = ok(await post(o(`/stays/${stay.id}/transfer`), { bed_id: free[1].id })).data;
+    assert.equal(moved.expected_move_out, ymd(9));
+    assert.equal((await bed(free[1].id)).vacatingOn.toISOString().slice(0, 10), ymd(9));
+    assert.equal((await bed(free[0].id)).vacatingOn, null);
+    ok(await post(o(`/stays/${moved.id}/move-out`), {}));
+  });
+
+  test('a move-in cannot be dated decades back', async () => {
+    const person = await tenant('Long ago');
+    const free = ok(await get(o(`/vacancies?property=${s.a}&for=move`))).data[0];
+    assert.equal((await post(o(`/tenants/${person.id}/move-in`), { bed_id: free.id, date: '1990-01-01' })).status, 422);
+    assert.equal((await bed(free.id)).status, 'available');
+  });
+
+  test('enquiries of an archived property raise no more work but stay on record', async () => {
+    const pid = ok(await post(o('/properties'), { name: 'Closing House', type: 'pg', address: { locality: 'Adyar', city: 'Chennai' } }), 201).data.id;
+    const before = await today();
+    const id = await lead(pid, '9840066004', { follow_up_at: ahead(-2) });
+    await visit(id);
+    ok(await post(`/properties/${pid}/archive`));
+    assert.deepEqual(await today(), before);
+    const agenda = ok(await get(o('/agenda')));
+    assert.ok(![...agenda.follow_ups.map((l) => l.id), ...agenda.visits.map((v) => v.lead_id)].includes(id));
+    assert.ok(!(await get(o('/leads-board'))).text.includes(id));
+    assert.ok(!(await get(o('/leads?due=overdue'))).text.includes(id));
+    assert.ok((await get(o('/leads'))).text.includes(id));
+    ok(await put(o(`/leads/${id}`), { name: 'Visitor renamed' }));
+  });
+});
+
 describe('access', () => {
   test('staff are limited by role and property', async () => {
     assert.equal((await get(o('/leads'), 'warden')).status, 403);

@@ -90,7 +90,7 @@ export default function LeadDetail() {
       <section className="card card-p stack">
         <div className="row-between">
           <h3>Property visits</h3>
-          {manage && l.stage !== 'lost' && <button type="button" className="btn btn-sm btn-outline" onClick={() => setDialog({ kind: 'visit' })}><Plus /> Schedule visit</button>}
+          {manage && !['lost', 'booked'].includes(l.stage) && <button type="button" className="btn btn-sm btn-outline" onClick={() => setDialog({ kind: 'visit' })}><Plus /> Schedule visit</button>}
         </div>
         {view.visits.length === 0 ? <p className="small muted">No visits yet.</p> : (
           <ul className="rn-history">

@@ -84,7 +84,7 @@ export default function AllocateDialog({ org, properties, mode: initialMode, ten
                min={booking ? preset?.from || todayText() : undefined} max={booking ? undefined : todayText()} error={state.fields.move_in_date || state.fields.date} {...bind('date')} />
       </div>
       <Select label="Bed" required error={state.fields.bed_id} {...bind('bed_id')}
-              options={[['', !vacancies.data ? 'Loading…' : beds.length ? 'Choose a bed' : 'No bed is free'], ...beds.map((b) => [b.id, label(b)])]} />
+              options={[['', !form.property ? 'No active property' : vacancies.error ? 'Beds could not be loaded' : !vacancies.data ? 'Loading…' : beds.length ? 'Choose a bed' : 'No bed is free'], ...beds.map((b) => [b.id, label(b)])]} />
       {vacancies.error && <Notice type="err">{vacancies.error}</Notice>}
       {money && (
         <div className="rn-two">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import api, { errFields, errMsg } from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
 import ImagePicker from '../components/ImagePicker.jsx';
@@ -31,6 +31,7 @@ export default function RentalPropertyForm() {
   const toast = useToast();
   const nav = useNavigate();
   const [form, setForm] = useState(id ? null : BLANK);
+  const [readOnly, setReadOnly] = useState(false);
   const [listings, setListings] = useState([]);
   const [listing, setListing] = useState('');
   const [amenity, setAmenity] = useState('');
@@ -39,10 +40,18 @@ export default function RentalPropertyForm() {
   const [fields, setFields] = useState({});
 
   useEffect(() => {
-    if (id) api.get(`/rentals/properties/${id}`).then((r) => setForm(fromProperty(r.data.data))).catch((e) => setError(errMsg(e)));
+    if (id) {
+      api.get(`/rentals/properties/${id}`).then((r) => {
+        setReadOnly(!r.data.access.permissions.includes('property.edit') || r.data.data.archived);
+        setForm(fromProperty(r.data.data));
+      }).catch((e) => setError(errMsg(e)));
+    }
     else if (org.permissions.includes('property.create')) api.get(`/rentals/organizations/${org.id}/listings`).then((r) => setListings(r.data.data)).catch(() => setListings([]));
   }, [id, org.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the server refuses these too; this only avoids offering a form that cannot be saved
+  if (!id && !org.permissions.includes('property.create')) return <Navigate to="/rentals/properties" replace />;
+  if (readOnly) return <Navigate to={`/rentals/properties/${id}`} replace />;
   if (!form) return error ? <LoadError title="We could not load the property" message={error} /> : <PageLoader />;
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });

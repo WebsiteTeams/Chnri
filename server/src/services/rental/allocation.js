@@ -3,7 +3,7 @@
 // and active stays back that up. If a later write fails, the claim is undone.
 const { Types } = require('mongoose');
 const { Bed, Room, Floor, RentalProperty } = require('../../models/rental');
-const { RentalTenant, RentalLead, Booking, Stay } = require('../../models/rentalTenancy');
+const { RentalTenant, RentalLead, RentalVisit, Booking, Stay } = require('../../models/rentalTenancy');
 const { HttpError } = require('../../utils/helpers');
 
 /** The calendar day in India, as the UTC midnight that dates are stored as. */
@@ -72,9 +72,16 @@ const clash = (e) => {
   throw new HttpError(409, 'That bed was just taken. Choose another.');
 };
 
-const leadBooked = (leadId, tenantId, actor, note) => leadId && RentalLead.updateOne(
-  { _id: leadId }, { $set: { stage: 'booked', tenant: tenantId }, $unset: { openKey: 1, followUpAt: 1, lostReason: 1 }, $push: { timeline: { text: note, actor } } },
-);
+/** A booked or lost enquiry has no visit left to make. */
+const closeVisits = (leadId, outcome) => RentalVisit.updateMany({ lead: leadId, status: 'scheduled' }, { status: 'cancelled', outcome });
+
+async function leadBooked(leadId, tenantId, actor, note) {
+  if (!leadId) return;
+  await RentalLead.updateOne(
+    { _id: leadId }, { $set: { stage: 'booked', tenant: tenantId }, $unset: { openKey: 1, followUpAt: 1, lostReason: 1 }, $push: { timeline: { text: note, actor } } },
+  );
+  await closeVisits(leadId, 'Closed when the enquiry was booked');
+}
 
 async function book(ctx, tenant, data) {
   const moveIn = day(data.move_in_date);
@@ -119,8 +126,14 @@ const stayDoc = (ctx, place, tenantId, fields) => ({
   tenant: tenantId, label: place.label, createdBy: ctx.user._id, ...fields,
 });
 
+/** How far back an existing tenant's move-in may be recorded. */
+const MAX_YEARS_BACK = 10;
+
 const startDay = (value) => {
   const start = value ? day(value) : today();
+  const earliest = today();
+  earliest.setUTCFullYear(earliest.getUTCFullYear() - MAX_YEARS_BACK);
+  if (start < earliest) throw new HttpError(422, `The move-in date cannot be more than ${MAX_YEARS_BACK} years ago`);
   if (start > today()) throw new HttpError(422, 'A move-in cannot be dated in the future. Make a booking instead.');
   return start;
 };
@@ -231,6 +244,8 @@ async function transfer(ctx, stay, data) {
   try {
     next = await Stay.create(stayDoc(ctx, place, stay.tenant, {
       _id: id, startDate: date, transferredFrom: stay._id, agreement: stay.agreement,
+      // notice is about the tenant leaving, so it moves with them
+      noticeGivenOn: stay.noticeGivenOn, expectedMoveOut: stay.expectedMoveOut,
       rent: data.rent ?? place.bed.rent ?? place.room.rent, deposit: data.deposit ?? stay.deposit,
     }));
   } catch (e) {
@@ -238,9 +253,10 @@ async function transfer(ctx, stay, data) {
     await releaseStay(place.bed._id, id);
     clash(e);
   }
+  if (next.expectedMoveOut) await Bed.updateOne({ _id: place.bed._id, stay: next._id }, { vacatingOn: next.expectedMoveOut });
   await releaseStay(stay.bed, stay._id);
   await refreshTenant(stay.tenant);
   return { stay: next, place };
 }
 
-module.exports = { today, day, claimable, placeFor, book, cancelBooking, checkIn, moveIn, giveNotice, withdrawNotice, moveOut, transfer, refreshTenant };
+module.exports = { today, day, claimable, placeFor, book, cancelBooking, checkIn, moveIn, giveNotice, withdrawNotice, moveOut, transfer, refreshTenant, closeVisits };

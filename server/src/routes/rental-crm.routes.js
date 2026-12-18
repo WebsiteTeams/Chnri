@@ -96,6 +96,15 @@ const leadFields = (d) => ({
 });
 const defined = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
+/** Archived properties stay on record but raise no more work. */
+const notArchived = async (ctx) => [{ property: { $nin: await RentalProperty.distinct('_id', { organization: ctx.organization._id, archivedAt: { $ne: null } }) } }];
+
+/** Scheduled visits that still matter: an open enquiry at a current property. */
+async function openVisits(ctx) {
+  const leads = await RentalLead.distinct('_id', { ...ctx.scope('property'), stage: { $in: OPEN_STAGES } });
+  return { ...ctx.scope('property'), status: 'scheduled', lead: { $in: leads }, $and: await notArchived(ctx) };
+}
+
 function leadFilter(req, f) {
   const filter = req.ctx.scope('property');
   if (f.property) filter.property = req.ctx.mayReach(f.property) ? f.property : null;
@@ -123,6 +132,7 @@ router.get('/organizations/:orgId/leads', org('lead.view'), asyncHandler(async (
   const f = leadQuery.parse(query(req));
   const p = paginate(req.query);
   const filter = leadFilter(req, f);
+  if (f.due) filter.$and = await notArchived(req.ctx);
   const [rows, total] = await Promise.all([
     RentalLead.find(filter).sort(f.sort === 'follow_up' ? { followUpAt: 1, _id: 1 } : { createdAt: -1, _id: -1 }).skip(p.offset).limit(p.limit).populate(LEAD_POPULATE).lean(),
     RentalLead.countDocuments(filter),
@@ -132,8 +142,9 @@ router.get('/organizations/:orgId/leads', org('lead.view'), asyncHandler(async (
 
 router.get('/organizations/:orgId/leads-board', org('lead.view'), asyncHandler(async (req, res) => {
   const f = leadQuery.parse(query(req));
+  const current = await notArchived(req.ctx);
   const columns = await Promise.all(c.LEAD_STAGES.map(async (stage) => {
-    const filter = { ...leadFilter(req, { ...f, stage: undefined, due: undefined }), stage };
+    const filter = { ...leadFilter(req, { ...f, stage: undefined, due: undefined }), stage, $and: current };
     const [rows, total] = await Promise.all([RentalLead.find(filter).sort({ followUpAt: 1, createdAt: -1 }).limit(30).populate(LEAD_POPULATE).lean(), RentalLead.countDocuments(filter)]);
     return { stage, total, leads: rows.map(input.shapeLead) };
   }));
@@ -142,9 +153,10 @@ router.get('/organizations/:orgId/leads-board', org('lead.view'), asyncHandler(a
 
 router.get('/organizations/:orgId/agenda', org('lead.view'), asyncHandler(async (req, res) => {
   const until = new Date(Date.now() + 14 * 24 * 3600 * 1000);
+  const [current, open] = await Promise.all([notArchived(req.ctx), openVisits(req.ctx)]);
   const [follow, visits] = await Promise.all([
-    RentalLead.find({ ...req.ctx.scope('property'), stage: { $in: OPEN_STAGES }, followUpAt: { $lte: until } }).sort({ followUpAt: 1 }).limit(200).populate(LEAD_POPULATE).lean(),
-    RentalVisit.find({ ...req.ctx.scope('property'), status: 'scheduled', scheduledAt: { $lte: until } }).sort({ scheduledAt: 1 }).limit(200)
+    RentalLead.find({ ...req.ctx.scope('property'), stage: { $in: OPEN_STAGES }, followUpAt: { $lte: until }, $and: current }).sort({ followUpAt: 1 }).limit(200).populate(LEAD_POPULATE).lean(),
+    RentalVisit.find({ ...open, scheduledAt: { $lte: until } }).sort({ scheduledAt: 1 }).limit(200)
       .populate('lead', 'name').populate('property', 'name').lean(),
   ]);
   res.json({ follow_ups: follow.map(input.shapeLead), visits: visits.map(input.shapeVisit) });
@@ -236,6 +248,7 @@ router.post('/organizations/:orgId/leads/:leadId/stage', org('lead.manage'), asy
     $push: { timeline: { text: `Stage: ${lead.stage} → ${d.stage}${d.stage === 'lost' ? ` (${d.reason})` : ''}`.slice(0, 300), actor: req.user._id } },
   }, { new: true }).populate(LEAD_POPULATE).catch(duplicateLead);
   if (!saved) throw new HttpError(409, 'This enquiry changed meanwhile. Reload and try again.');
+  if (d.stage === 'lost') await allocation.closeVisits(saved._id, 'Closed when the enquiry was lost');
   res.json({ data: input.shapeLead(saved.toObject()) });
 }));
 
@@ -257,6 +270,7 @@ router.post('/organizations/:orgId/leads/:leadId/visits', org('lead.manage'), as
   const d = input.visit.parse(req.body);
   const lead = await fetch(req, RentalLead, req.params.leadId, 'Enquiry');
   if (lead.stage === 'lost') throw new HttpError(409, 'Reopen this enquiry before scheduling a visit');
+  if (lead.stage === 'booked') throw new HttpError(409, 'This enquiry is already booked');
   const at = new Date(d.scheduled_at);
   if (at < new Date(Date.now() - 60 * 1000)) throw new HttpError(422, 'Choose a time in the future');
   await reachableProperty(req, String(lead.property));
@@ -270,6 +284,9 @@ router.put('/organizations/:orgId/visits/:visitId', org('lead.manage'), asyncHan
   const visit = await fetch(req, RentalVisit, req.params.visitId, 'Visit');
   if (visit.status !== 'scheduled') throw new HttpError(409, 'This visit is already closed');
   const set = defined({ status: d.status, outcome: d.outcome, notes: d.notes, scheduledAt: d.scheduled_at && new Date(d.scheduled_at) });
+  // a new time must be ahead; re-sending the old one (to edit the notes) is fine
+  if (!d.status && set.scheduledAt && set.scheduledAt < new Date(Date.now() - 60 * 1000)
+    && Math.abs(set.scheduledAt - visit.scheduledAt) >= 60 * 1000) throw new HttpError(422, 'Choose a time in the future');
   if (d.status === 'completed' && (set.scheduledAt || visit.scheduledAt) > new Date(Date.now() + 12 * 3600 * 1000)) throw new HttpError(422, 'This visit has not happened yet');
   const saved = await RentalVisit.findOneAndUpdate({ _id: visit._id, status: 'scheduled' }, set, { new: true });
   if (!saved) throw new HttpError(409, 'This visit is already closed');
@@ -643,9 +660,10 @@ router.get('/organizations/:orgId/today', org(), asyncHandler(async (req, res) =
   const soon = new Date(allocation.today().getTime() + 7 * 24 * 3600 * 1000);
   const out = {};
   if (req.ctx.can('lead.view')) {
-    out.open_enquiries = await RentalLead.countDocuments({ ...scope(), stage: { $in: OPEN_STAGES } });
-    out.overdue_follow_ups = await RentalLead.countDocuments({ ...scope(), stage: { $in: OPEN_STAGES }, followUpAt: { $lt: new Date() } });
-    out.upcoming_visits = await RentalVisit.countDocuments({ ...scope(), status: 'scheduled' });
+    const open = { ...scope(), stage: { $in: OPEN_STAGES }, $and: await notArchived(req.ctx) };
+    out.open_enquiries = await RentalLead.countDocuments(open);
+    out.overdue_follow_ups = await RentalLead.countDocuments({ ...open, followUpAt: { $lt: new Date() } });
+    out.upcoming_visits = await RentalVisit.countDocuments(await openVisits(req.ctx));
   }
   if (req.ctx.can('booking.view')) out.move_ins_due = await Booking.countDocuments({ ...scope(), status: 'confirmed', moveInDate: { $lte: soon } });
   if (req.ctx.can('tenant.view')) {

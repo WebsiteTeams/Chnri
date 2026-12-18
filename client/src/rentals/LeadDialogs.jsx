@@ -15,6 +15,8 @@ export function LeadDialog({ org, properties, lead, onClose, onDone }) {
   const team = useLoad(form.property_id ? `${base}/assignees?property=${form.property_id}` : null);
   const save = () => state.submit(async () => {
     const body = { ...form, budget: toNumber(form.budget), follow_up_at: fromLocalInput(form.follow_up_at) };
+    // an unchanged property is not re-sent: it may be archived by now
+    if (lead && form.property_id === lead.property_id) delete body.property_id;
     // an unchanged follow-up is not re-sent, so the history stays quiet
     if (lead && form.follow_up_at === localInput(lead.follow_up_at)) delete body.follow_up_at;
     const { data } = lead ? await api.put(`${base}/leads/${lead.id}`, body) : await api.post(`${base}/leads`, body);
@@ -22,7 +24,7 @@ export function LeadDialog({ org, properties, lead, onClose, onDone }) {
   });
   return (
     <Dialog title={lead ? `Edit enquiry: ${lead.name}` : 'New enquiry'} onClose={onClose} state={state} onSubmit={save} label={lead ? 'Save' : 'Add enquiry'}>
-      <Select label="Interested in" required error={state.fields.property_id} value={form.property_id} onChange={(e) => setForm((f) => ({ ...f, property_id: e.target.value, assigned_to: '' }))} options={properties.map((p) => [p.id, p.name])} />
+      <Select label="Interested in" required error={state.fields.property_id} value={form.property_id} onChange={(e) => setForm((f) => ({ ...f, property_id: e.target.value, assigned_to: '' }))} options={[...(lead && !properties.some((p) => p.id === lead.property_id) ? [[lead.property_id, `${lead.property_name} (archived)`]] : []), ...properties.map((p) => [p.id, p.name])]} />
       <div className="rn-two">
         <Input label="Name" required maxLength={120} error={state.fields.name} {...bind('name')} />
         <Input label="Phone" required type="tel" error={state.fields.phone} {...bind('phone')} />
