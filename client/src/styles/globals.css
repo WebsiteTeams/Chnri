@@ -2379,3 +2379,39 @@ button.amenity.on { outline: 2px solid var(--brand-500); }
 .ap-menu button:hover { background: var(--bg); }
 .ap-menu button.danger { color: #b42318; }
 .ap-menu button svg { width: 15px; height: 15px; }
+
+/* ---- My properties: fixed header, grid and table layouts ---- */
+.myp-head { display: flex; flex-direction: column; gap: 14px; }
+/* only where there is height to spare; on small screens it scrolls away as usual */
+@media (min-width: 901px) and (min-height: 640px) {
+  .myp-head { position: sticky; top: var(--nav-h); z-index: 30; background: var(--bg); margin: -18px -28px 0; padding: 18px 28px 14px; border-bottom: 1px solid var(--line); }
+}
+.myp-views { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
+.myp-views button { border: 0; background: none; padding: 7px 14px; border-radius: 999px; font: inherit; font-size: .8rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+.myp-views button[aria-pressed="true"] { background: var(--navy-800); color: #fff; }
+.myp-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.myp-card { display: flex; flex-direction: column; overflow: hidden; }
+.myp-cover { height: 180px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: var(--line-2); }
+.myp-cover img, .myp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.myp-cover svg { width: 32px; height: 32px; color: var(--muted-2); }
+.myp-card .owner-card-body { flex: 1; }
+.myp-card .myp-foot { margin-top: auto; }
+.myp-table { overflow-x: auto; }
+.myp-table table.tbl { min-width: 900px; }
+.myp-table table.tbl td { padding: 12px; vertical-align: top; }
+.myp-cell { display: flex; gap: 10px; min-width: 240px; }
+.myp-thumb { width: 64px; height: 52px; flex-shrink: 0; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--line-2); }
+.myp-thumb svg { width: 20px; height: 20px; color: var(--muted-2); }
+.myp-badges { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.myp-actions { display: flex; flex-wrap: wrap; gap: 5px; width: 240px; }
+.btn-xs.myp-icon { width: 32px; padding: 0; justify-content: center; }
+
+/* A short table that reads as one block per row on a phone, instead of scrolling sideways. */
+@media (max-width: 680px) {
+  .tbl.tbl-stack, .tbl-stack tbody, .tbl-stack tr, .tbl-stack td { display: block; }
+  .tbl-stack thead { display: none; }
+  .tbl-stack tr { padding: 12px 14px; border-bottom: 1px solid var(--line-2); }
+  .tbl-stack tr:last-child { border-bottom: none; }
+  table.tbl.tbl-stack td { padding: 2px 0; border: none; white-space: normal; }
+  .tbl-stack td:empty { display: none; }
+}

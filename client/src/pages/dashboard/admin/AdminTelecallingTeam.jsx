@@ -156,7 +156,7 @@ export default function AdminTelecallingTeam() {
         </Empty>
       ) : (
         <div className="card table-wrap">
-          <table className="tbl">
+          <table className="tbl tbl-tight">
             <thead>
               <tr><th>Telecaller</th><th>Superfone number</th><th>Employment</th><th>Activity</th><th>Open leads</th><th>Last sign-in</th><th>Actions</th></tr>
             </thead>
@@ -173,7 +173,7 @@ export default function AdminTelecallingTeam() {
                   <td className="small">{r.open_leads}</td>
                   <td className="muted small nowrap">{r.last_login_at ? timeAgo(r.last_login_at) : 'Never'}</td>
                   <td>
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <div className="row" style={{ gap: 6, flexWrap: 'wrap', minWidth: 190 }}>
                       <button className="btn btn-xs btn-outline" title="Edit" aria-label={`Edit ${r.name}`} onClick={() => open(r)}><Edit /></button>
                       {['invited', 'active'].includes(r.employment_status) && (
                         <button className="btn btn-xs btn-outline" title="Issue a new temporary password" aria-label={`Reset password of ${r.name}`} onClick={() => resetPassword(r)}><Lock /></button>

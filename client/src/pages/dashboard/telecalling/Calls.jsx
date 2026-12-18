@@ -18,7 +18,7 @@ export default function Calls() {
       </div>
       {rows.length === 0 ? <Empty icon={Inbox} title="No calls recorded">Call or record a call from a lead.</Empty> : (
         <div className="card table-wrap">
-          <table className="tbl">
+          <table className="tbl tbl-stack">
             <thead><tr><th>When</th><th>Customer</th><th>Outcome</th><th>Note</th></tr></thead>
             <tbody>
               {rows.map((c) => (
