@@ -206,6 +206,29 @@ async function forEmployees(employees, p, now = new Date()) {
   });
 }
 
+/** Where every lead that has reached the telecallers stands today. */
+async function workflow() {
+  const queued = { 'telecalling.status': { $exists: true } };
+  const count = (more) => Lead.countDocuments({ ...queued, ...more });
+  const at = (...statuses) => count({ 'telecalling.status': { $in: statuses } });
+  const [received, stale, rejected, unassigned, inProgress, ready, reassigned, closed, unqueued] = await Promise.all([
+    count({}),
+    count({ 'telecalling.trigger': 'STALE_NO_FOLLOWUP' }),
+    count({ 'telecalling.trigger': 'USER_REJECTED' }),
+    count({ 'telecalling.status': { $nin: [...FINISHED, 'not-interested'] }, 'telecalling.assignee': null }),
+    at('contacted', 'follow-up', 'interested', 'site-visit-requested', 'site-visit-scheduled'),
+    at('ready-for-reassignment'),
+    at('reassigned'),
+    at('not-interested', 'converted', 'lost'),
+    // turned down by a lister but never phoned, e.g. no consent to call
+    Lead.countDocuments({ 'rejections.0': { $exists: true }, 'telecalling.status': { $exists: false } }),
+  ]);
+  return {
+    received, stale, rejected, unassigned, in_progress: inProgress, awaiting_reassignment: ready,
+    reassigned, closed, rejected_not_queued: unqueued,
+  };
+}
+
 /** The whole team. `now` figures describe the queue as it stands today. */
 async function overview(p, now = new Date()) {
   const queued = { 'telecalling.status': { $exists: true } };
@@ -231,6 +254,7 @@ async function overview(p, now = new Date()) {
   for (const row of byStatus) statuses[row._id] = row.n;
   return {
     period: { from: p.from, to: p.to },
+    workflow: await workflow(),
     now: {
       active_telecallers: active, unassigned, awaiting_first_contact: awaiting, interested: statuses.interested,
       pending_follow_ups: pending, overdue_follow_ups: overdue,

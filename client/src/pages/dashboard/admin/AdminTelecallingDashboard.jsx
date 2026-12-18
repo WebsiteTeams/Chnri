@@ -26,6 +26,9 @@ const COLUMNS = [
   ['Site visits', null, (r) => r.site_visits],
   ['Converted', 'converted', (r) => r.converted],
   ['Lost', null, (r) => r.lost],
+  ['Reassigned', null, (r) => r.statuses.reassigned],
+  ['Follow-ups done', null, (r) => r.follow_ups.completed],
+  ['Overdue', 'overdue', (r) => r.follow_ups.overdue],
   ['Total calls', 'calls', (r) => r.calls.total],
   ['Answered', 'answered', (r) => r.calls.answered],
   ['Unanswered', null, (r) => r.calls.unanswered],
@@ -89,6 +92,18 @@ export default function AdminTelecallingDashboard() {
       <PeriodFilter value={period} onChange={choose(setPeriod)} />
       {error && <Notice type="err">{error}</Notice>}
 
+      <Stats title="Lead workflow" hint="Every lead that has reached the telecallers."
+             items={[
+               ['Total received', team.workflow.received],
+               ['No follow-up for 15 days', team.workflow.stale],
+               ['Rejected by users', team.workflow.rejected],
+               ['Waiting for a telecaller', team.workflow.unassigned],
+               ['In progress', team.workflow.in_progress],
+               ['Awaiting reassignment', team.workflow.awaiting_reassignment],
+               ['Reassigned', team.workflow.reassigned],
+               ['Not interested or closed', team.workflow.closed],
+               ['Rejected, not queued', team.workflow.rejected_not_queued, 'no consent to call, or closed'],
+             ]} />
       <Stats title="Right now" hint="The queue as it stands, whatever period is chosen."
              items={[
                ['Active telecallers', now.active_telecallers],

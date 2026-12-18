@@ -14,6 +14,8 @@ const notify = require('../services/notify');
 const leadNotes = require('../services/leadNotes');
 const { enquirableProperty, enquirableProject, enquirableBankAuction, openLead, requireConsent, consentField } = require('../services/enquiry');
 const { leadSubmission } = require('../middleware/rateLimits');
+const intake = require('../services/telecalling/intake');
+const { writeAudit } = require('../services/audit');
 
 const STAGE_LABEL = {
   new: 'New', contacted: 'Contacted', 'visit-scheduled': 'Visit Scheduled',
@@ -86,6 +88,8 @@ function shapeLead(doc) {
   obj.booked_at = obj.bookedAt || null;
   obj.created_at = obj.createdAt;
   obj.updated_at = obj.updatedAt;
+  // RNI's internal history, loaded here only to decide who may act
+  delete obj.rejections; delete obj.reassignments; delete obj.telecalling;
 
   return obj;
 }
@@ -107,6 +111,8 @@ function shapeNote(n) {
 function canAccessLead(lead, user) {
   if (user.role === 'admin') return true;
   const uid = String(user._id);
+  // whoever turned it down is out of it, unless it has since been given back to them
+  if (intake.rejectedBy(lead, uid) && String(lead.assignedTo || '') !== uid) return false;
   return String(lead.receiver) === uid || (lead.assignedTo && String(lead.assignedTo) === uid);
 }
 
@@ -232,7 +238,7 @@ router.get('/mine', requireAuth, asyncHandler(async (req, res) => {
   if (!['owner', 'agent', 'builder', 'service', 'admin'].includes(req.user.role)) {
     throw new HttpError(403, 'Only listers manage received enquiries here');
   }
-  const rows = await Lead.find({ $or: [{ receiver: req.user._id }, { assignedTo: req.user._id }] })
+  const rows = await Lead.find({ $or: [{ receiver: req.user._id, 'rejections.by': { $ne: req.user._id } }, { assignedTo: req.user._id }] })
     .populate('property', 'title slug coverImage')
     .populate('project', 'name slug')
     .populate('service', 'title')
@@ -246,6 +252,7 @@ router.get('/mine', requireAuth, asyncHandler(async (req, res) => {
 
 router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
   const lead = await Lead.findById(req.params.id)
+    .select('+rejections')
     .populate('property', 'title slug coverImage')
     .populate('project', 'name slug')
     .populate('service', 'title')
@@ -257,13 +264,26 @@ router.get('/:id', requireAuth, asyncHandler(async (req, res) => {
   res.json({ data: shapeLead(lead) });
 }));
 
+/** A lister turns a lead down, saying why. RNI's telecallers take it from there. */
+router.post('/:id/reject', requireAuth, asyncHandler(async (req, res) => {
+  const d = z.object({
+    reason_code: z.enum(Object.keys(intake.REJECTION_REASONS), { message: 'Choose a reason' }),
+    note: z.string().trim().max(500).optional(),
+  }).refine((v) => v.reason_code !== 'other' || (v.note || '').length >= 3, { message: 'Say why', path: ['note'] })
+    .parse(req.body);
+  const id = objectId('Invalid lead').parse(req.params.id);
+  await intake.reject(id, req.user, { code: d.reason_code, note: d.note });
+  await writeAudit(req, { targetUser: req.user._id, action: 'lead_reject', reason: `lead ${id}` });
+  res.json({ message: 'Lead rejected. RNI will take it from here.' });
+}));
+
 router.post('/:id/notes', requireAuth, asyncHandler(async (req, res) => {
   const d = z.object({
     text: z.string().min(2, 'Add a note').max(1000),
     temperature: z.enum(['hot', 'warm', 'cold']).optional(),
   }).parse(req.body);
 
-  const lead = await Lead.findById(req.params.id).select('receiver assignedTo').lean();
+  const lead = await Lead.findById(req.params.id).select('receiver assignedTo +rejections').lean();
   if (!lead) throw new HttpError(404, 'Lead not found');
   if (!canAccessLead(lead, req.user)) throw new HttpError(403, 'Not your lead');
 
@@ -274,7 +294,7 @@ router.post('/:id/notes', requireAuth, asyncHandler(async (req, res) => {
 router.patch('/:id/stage', requireAuth, asyncHandler(async (req, res) => {
   const d = z.object({ status: z.enum(STAGE_VALUES) }).parse(req.body);
 
-  const lead = await Lead.findById(req.params.id).select('receiver assignedTo status').lean();
+  const lead = await Lead.findById(req.params.id).select('receiver assignedTo status +rejections').lean();
   if (!lead) throw new HttpError(404, 'Lead not found');
   if (!canAccessLead(lead, req.user)) throw new HttpError(403, 'Not your lead');
   if (lead.status === 'booked') throw new HttpError(409, 'This lead is already booked');
@@ -293,7 +313,7 @@ router.post('/:id/book', requireAuth, asyncHandler(async (req, res) => {
     notes: z.string().max(500).optional().or(z.literal('')),
   }).parse(req.body);
 
-  const lead = await Lead.findById(req.params.id).select('receiver assignedTo status').lean();
+  const lead = await Lead.findById(req.params.id).select('receiver assignedTo status +rejections').lean();
   if (!lead) throw new HttpError(404, 'Lead not found');
   if (!canAccessLead(lead, req.user)) throw new HttpError(403, 'Not your lead');
   if (lead.status === 'booked') throw new HttpError(409, 'This lead is already booked');

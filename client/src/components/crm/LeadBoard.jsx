@@ -6,7 +6,7 @@ import { LEAD_STATUS, LEAD_BOARD_COLUMNS, normalizeLeadStatus } from '../../util
  *  mapping its own API response into the common row shape this expects:
  *  { id, name, phone, temperature, status, about, lastNote, bookingAmount,
  *    createdAt, ...anything LeadCard/extraSlot needs }. */
-export default function LeadBoard({ rows, onLogFollowup, onMoveStage, onBook, onOpenDetail, extraSlot }) {
+export default function LeadBoard({ rows, onLogFollowup, onMoveStage, onBook, onOpenDetail, onReject, extraSlot }) {
   const columns = [...LEAD_BOARD_COLUMNS, 'lost'];
   const byColumn = Object.fromEntries(columns.map((c) => [c, []]));
   rows.forEach((r) => {
@@ -30,6 +30,7 @@ export default function LeadBoard({ rows, onLogFollowup, onMoveStage, onBook, on
               onMoveStage={onMoveStage}
               onBook={onBook}
               onOpenDetail={onOpenDetail}
+              onReject={onReject}
               extraSlot={extraSlot ? extraSlot(lead) : null}
             />
           ))}

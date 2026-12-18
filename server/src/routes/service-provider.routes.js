@@ -242,8 +242,8 @@ router.get('/dashboard', asyncHandler(async (req, res) => {
   const [profile, offerings, leads, recent] = await Promise.all([
     getOrCreateProfile(req.user._id),
     ServiceOffering.find({ user: req.user._id }).select('status').lean(),
-    Lead.aggregate([{ $match: { receiver: req.user._id, source: 'service' } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Lead.find({ receiver: req.user._id, source: 'service' }).sort({ createdAt: -1 }).limit(5).populate('service', 'title').select('name status createdAt service').lean(),
+    Lead.aggregate([{ $match: { receiver: req.user._id, source: 'service', 'rejections.by': { $ne: req.user._id } } }, { $group: { _id: '$status', count: { $sum: 1 } } }]),
+    Lead.find({ receiver: req.user._id, source: 'service', 'rejections.by': { $ne: req.user._id } }).sort({ createdAt: -1 }).limit(5).populate('service', 'title').select('name status createdAt service').lean(),
   ]);
   const count = (statuses) => leads.filter((l) => statuses.includes(l._id)).reduce((n, l) => n + l.count, 0);
   const active = offerings.filter((o) => o.status === 'active').length;

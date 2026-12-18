@@ -9,6 +9,7 @@ const telecallingAssignmentSchema = new mongoose.Schema(
     method: { type: String, enum: ['manual', 'round-robin', 'released'], required: true },
     by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, // empty = the system
     reason: { type: String, trim: true, maxlength: 500 },
+    trigger: { type: String }, // why the lead was in the queue at the time (models/Lead.js)
   },
   { timestamps: true }
 );

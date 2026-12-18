@@ -3,12 +3,14 @@ import { Link, useParams } from 'react-router-dom';
 import api, { errMsg } from '../../../api/client.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { Field, LoadError, PageLoader } from '../../../components/ui.jsx';
-import { TELECALLING_STATUS, DISPOSITION_LABEL, CHANNEL_LABEL } from '../../../utils/format.js';
-import { StatusBadge, dateTime, isPast, callOutcome } from './common.jsx';
+import { DISPOSITION_LABEL, CHANNEL_LABEL, ENQUIRY_TYPE, telecallingLabel, money } from '../../../utils/format.js';
+import LeadHistory from './LeadHistory.jsx';
+import ReassignPanel from './ReassignPanel.jsx';
+import { StatusBadge, TriggerBadge, dateTime, isPast, callOutcome } from './common.jsx';
 
-const SETTABLE = ['contacted', 'interested', 'not-interested', 'follow-up', 'site-visit-requested', 'site-visit-scheduled', 'converted', 'lost'];
+const SETTABLE = ['contacted', 'interested', 'not-interested', 'follow-up', 'site-visit-requested', 'site-visit-scheduled', 'ready-for-reassignment', 'converted', 'lost'];
 const NEEDS_REASON = ['not-interested', 'converted', 'lost'];
-const FINISHED = ['converted', 'lost'];
+const FINISHED = ['converted', 'lost', 'reassigned'];
 
 /** A card holding one small form; `onSubmit` returns a promise. */
 function ActionCard({ title, button, busy, onSubmit, children }) {
@@ -50,6 +52,22 @@ export default function LeadDetail() {
   const pending = lead.follow_up;
   const dueIso = () => new Date(follow.due).toISOString();
   const clearFollow = () => setFollow({ due: '', note: '' });
+  const want = lead.requirement;
+  const facts = [
+    ['Lead ID', lead.code],
+    ['Enquiry type', ENQUIRY_TYPE[lead.source]],
+    ['Property / service', lead.about || 'General enquiry'],
+    ['Originally with', lead.original_user && `${lead.original_user.name} (${lead.original_user.role})`],
+    ['Rejection reason', lead.rejection_reason],
+    ['Received', dateTime(lead.received_at)],
+    ['Assigned', lead.assigned_at && dateTime(lead.assigned_at)],
+    ['Reassigned to', lead.reassigned_to && `${lead.reassigned_to.name} (${lead.reassigned_to.role})`],
+    ['Looking to', want.purpose],
+    ['Where', [want.locality, want.city].filter(Boolean).join(', ')],
+    ['Size', want.bhk],
+    ['Budget', [want.budget_min, want.budget_max].filter((v) => v !== null).map(money).join(' to ')],
+    ['Timeline', want.timeline],
+  ].filter(([, value]) => value);
 
   return (
     <div className="stack" style={{ gap: 16 }}>
@@ -58,7 +76,10 @@ export default function LeadDetail() {
       <div className="card card-p stack" style={{ gap: 6 }}>
         <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
           <h2>{lead.name}</h2>
-          <StatusBadge status={lead.status} />
+          <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <TriggerBadge trigger={lead.trigger} />
+            <StatusBadge status={lead.status} trigger={lead.trigger} />
+          </span>
         </div>
         <a href={`tel:${lead.phone}`}>{lead.phone}</a>
         {lead.calling_available && !finished && (
@@ -67,10 +88,28 @@ export default function LeadDetail() {
         )}
         {lead.email && <span className="small">{lead.email}</span>}
         <span className="small">{lead.about || 'General enquiry'} · {CHANNEL_LABEL[lead.channel]}</span>
+        <dl style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 10, margin: 0 }}>
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt className="tiny muted">{label}</dt>
+              <dd className="small" style={{ margin: 0, overflowWrap: 'anywhere' }}>{value}</dd>
+            </div>
+          ))}
+        </dl>
         {lead.message && <p className="small muted">{lead.message}</p>}
         {lead.last_contacted_at && <span className="tiny muted">Last spoken to {dateTime(lead.last_contacted_at)}</span>}
-        {finished && <p className="small strong">This lead is closed. Ask your administrator to reopen it if that is a mistake.</p>}
+        {finished && (
+          <p className="small strong">
+            {lead.status === 'reassigned' ? 'This lead has been passed on.' : 'This lead is closed.'} Ask your administrator to reopen it if that is a mistake.
+          </p>
+        )}
       </div>
+
+      {lead.status === 'ready-for-reassignment' && (
+        <div className="card card-p">
+          <ReassignPanel url={url} categories={lead.recipient_categories} onDone={load} />
+        </div>
+      )}
 
       <div className="grid g-2" style={{ gap: 14, alignItems: 'start' }}>
         {!finished && (
@@ -94,7 +133,7 @@ export default function LeadDetail() {
             <Field label="New status" required>
               <select className="input" value={status.status} onChange={(e) => setStatus((s) => ({ ...s, status: e.target.value }))} required>
                 <option value="">Choose…</option>
-                {SETTABLE.filter((s) => s !== lead.status).map((s) => <option key={s} value={s}>{TELECALLING_STATUS[s].label}</option>)}
+                {SETTABLE.filter((s) => s !== lead.status).map((s) => <option key={s} value={s}>{telecallingLabel(s, lead.trigger)}</option>)}
               </select>
             </Field>
             <Field label="Reason or note" required={NEEDS_REASON.includes(status.status)}>
@@ -160,16 +199,7 @@ export default function LeadDetail() {
 
       <div className="card card-p stack" style={{ gap: 10 }}>
         <h3>Timeline</h3>
-        {lead.activity.length === 0 ? <p className="small muted">Nothing recorded yet.</p> : (
-          <ul className="stack" style={{ gap: 10 }}>
-            {lead.activity.map((a) => (
-              <li key={a.id}>
-                <div className="small">{a.text}</div>
-                <div className="tiny muted">{a.by || 'System'} · {dateTime(a.at)}</div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <LeadHistory events={lead.history} />
       </div>
     </div>
   );

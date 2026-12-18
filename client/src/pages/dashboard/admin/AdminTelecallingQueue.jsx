@@ -3,6 +3,10 @@ import api, { errMsg, errFields } from '../../../api/client.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { Empty, Field, LoadError, Modal, Notice, PageLoader, Pagination } from '../../../components/ui.jsx';
 import { timeAgo, TELECALLING_STATUS, CHANNEL_LABEL } from '../../../utils/format.js';
+import { StatusBadge, TriggerBadge } from '../telecalling/common.jsx';
+import LeadHistory from '../telecalling/LeadHistory.jsx';
+import LeadFilters from '../telecalling/LeadFilters.jsx';
+import ReassignPanel from '../telecalling/ReassignPanel.jsx';
 import { Inbox, Plus, Search } from '../../../components/Icons.jsx';
 import TelecallingTabs from './TelecallingTabs.jsx';
 import { CallList, PhoneSystemModal } from './TelecallingCalls.jsx';
@@ -10,6 +14,7 @@ import { CallList, PhoneSystemModal } from './TelecallingCalls.jsx';
 const PAGE_SIZE = 20;
 const EMPTY_LEAD = { name: '', phone: '', email: '', message: '', consent: false };
 const METHOD = { manual: 'Assigned by hand', 'round-robin': 'Assigned in turn', released: 'Returned to the queue' };
+const NO_REASSIGN = ['not-interested', 'converted', 'lost'];
 
 export default function AdminTelecallingQueue() {
   const toast = useToast();
@@ -19,7 +24,7 @@ export default function AdminTelecallingQueue() {
   const [auto, setAuto] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [page, setPage] = useState(1);
-  const [filters, setFilters] = useState({ q: '', status: '', assignee: '' });
+  const [filters, setFilters] = useState({ q: '', status: '', assignee: '', trigger: '', from: '', to: '' });
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState([]);
   const [target, setTarget] = useState('');
@@ -31,7 +36,8 @@ export default function AdminTelecallingQueue() {
   const [phone, setPhone] = useState(false);
 
   const load = useCallback(() => api
-    .get('/telecalling/leads', { params: { page, limit: PAGE_SIZE, q: filters.q || undefined, status: filters.status || undefined, assignee: filters.assignee || undefined } })
+    .get('/telecalling/leads', { params: { page, limit: PAGE_SIZE, q: filters.q || undefined, status: filters.status || undefined, assignee: filters.assignee || undefined,
+      trigger: filters.trigger || undefined, from: filters.from || undefined, to: filters.to || undefined } })
     .then((r) => { setRows(r.data.data); setTotal(r.data.meta.total); setPicked([]); setLoadError(''); })
     .catch((e) => setLoadError(errMsg(e))), [page, filters]);
   useEffect(() => { load(); }, [load]);
@@ -79,8 +85,8 @@ export default function AdminTelecallingQueue() {
     } catch (err) { setError(errMsg(err)); setErrors(errFields(err)); } finally { setBusy(false); }
   }
 
-  const showHistory = (lead) => Promise.all([api.get(`/telecalling/leads/${lead.id}/history`), api.get(`/telecalling/leads/${lead.id}/activity`), api.get(`/telecalling/leads/${lead.id}/calls`)])
-    .then(([assignments, work, calls]) => setHistory({ lead, rows: assignments.data.data, work: work.data.data, calls: calls.data.data }))
+  const showHistory = (lead) => Promise.all([api.get(`/telecalling/leads/${lead.id}/history`), api.get(`/telecalling/leads/${lead.id}/timeline`), api.get(`/telecalling/leads/${lead.id}/calls`)])
+    .then(([assignments, view, calls]) => setHistory({ lead, rows: assignments.data.data, ...view.data.data, calls: calls.data.data }))
     .catch((e) => toast.error(errMsg(e)));
 
   const reopen = (lead) => {
@@ -97,7 +103,7 @@ export default function AdminTelecallingQueue() {
 
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const set = (key) => (e) => setAdding((f) => ({ ...f, [key]: e.target.value }));
-  const filtered = !!(filters.q || filters.status || filters.assignee);
+  const filtered = Object.values(filters).some(Boolean);
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -126,7 +132,7 @@ export default function AdminTelecallingQueue() {
       <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={(e) => { e.preventDefault(); filter({ q: search.trim() }); }}>
         <div className="input-icon" style={{ flex: 1, minWidth: 200 }}>
           <Search />
-          <input className="input" aria-label="Search leads" placeholder="Search by name or phone" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="input" aria-label="Search leads" placeholder="Search by name, phone or lead ID" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <select className="input" style={{ width: 'auto' }} aria-label="Lead status" value={filters.status} onChange={(e) => filter({ status: e.target.value })}>
           <option value="">All statuses</option>
@@ -137,6 +143,7 @@ export default function AdminTelecallingQueue() {
           <option value="unassigned">Unassigned</option>
           {team.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
+        <LeadFilters filters={filters} onChange={filter} />
         <button className="btn btn-outline">Search</button>
         <button type="button" className="btn btn-ghost" onClick={() => setPhone(true)}>Calls with no lead</button>
       </form>
@@ -171,15 +178,21 @@ export default function AdminTelecallingQueue() {
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td><input type="checkbox" aria-label={`Select ${r.name}`} checked={picked.includes(r.id)} onChange={() => toggle(r.id)} /></td>
-                  <td><div className="nm">{r.name}</div><div className="tiny muted">{r.phone}</div></td>
-                  <td className="small">{r.about || 'General enquiry'}<div className="tiny muted">{CHANNEL_LABEL[r.channel]}</div></td>
-                  <td><span className={`badge ${TELECALLING_STATUS[r.status].cls}`}>{TELECALLING_STATUS[r.status].label}</span></td>
+                  <td><div className="nm">{r.name}</div><div className="tiny muted">{r.phone} · {r.code}</div></td>
+                  <td className="small">{r.about || 'General enquiry'}<div className="tiny muted">{CHANNEL_LABEL[r.channel]}</div>
+                    <TriggerBadge trigger={r.trigger} />
+                    {r.rejection_reason && <div className="tiny muted">{r.rejection_reason}</div>}
+                  </td>
+                  <td>
+                    <StatusBadge status={r.status} trigger={r.trigger} />
+                    {r.reassigned_to && <div className="tiny muted">to {r.reassigned_to.name}</div>}
+                  </td>
                   <td className="small">
                     {r.assignee?.name || <span className="muted">Unassigned</span>}
                     {r.awaiting_handover && <div className="tiny muted">Waiting for handover</div>}
                     <div className="row" style={{ gap: 4 }}>
                       <button type="button" className="btn btn-xs btn-ghost" onClick={() => showHistory(r)}>History</button>
-                      {['converted', 'lost'].includes(r.status) && (
+                      {['converted', 'lost', 'reassigned'].includes(r.status) && (
                         <button type="button" className="btn btn-xs btn-outline" disabled={busy} onClick={() => reopen(r)}>Reopen</button>
                       )}
                     </div>
@@ -236,16 +249,13 @@ export default function AdminTelecallingQueue() {
               <CallList calls={history.calls} />
             </>
           )}
-          <h4 className="mb-1 mt-3">Telecaller activity</h4>
-          {history.work.length === 0 ? <p className="muted small">Nothing recorded yet.</p> : (
-            <ul className="stack" style={{ gap: 10 }}>
-              {history.work.map((a) => (
-                <li key={a.id}>
-                  <div className="small">{a.text}</div>
-                  <div className="tiny muted">{a.by || 'System'} · {new Date(a.at).toLocaleString('en-IN')}</div>
-                </li>
-              ))}
-            </ul>
+          <h4 className="mb-1 mt-3">Timeline</h4>
+          <LeadHistory events={history.history} />
+          {!NO_REASSIGN.includes(history.status) && (
+            <div className="mt-3">
+              <ReassignPanel url={`/telecalling/leads/${history.lead.id}`} categories={history.recipient_categories}
+                             onDone={() => { setHistory(null); return load(); }} />
+            </div>
           )}
         </Modal>
       )}

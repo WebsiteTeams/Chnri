@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { LoadError, PageLoader } from '../../components/ui.jsx';
 import { ACTIVITY_STATUS } from '../../utils/format.js';
 import { dateTime, isPast } from './telecalling/common.jsx';
+import LeadRow from './telecalling/LeadRow.jsx';
 
 const SELECTABLE = ['available', 'busy', 'on-break', 'offline'];
 const CARDS = [
@@ -21,11 +22,17 @@ export default function TelecallingWorkspace() {
   const toast = useToast();
   const [me, setMe] = useState(null);
   const [summary, setSummary] = useState(null);
+  const [fresh, setFresh] = useState({ rows: [], total: 0 });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(() => Promise.all([api.get('/telecalling/me'), api.get('/telecalling/me/dashboard')])
-    .then(([record, dashboard]) => { setMe(record.data.data); setSummary(dashboard.data.data); setError(''); })
+  const load = useCallback(() => Promise.all([
+    api.get('/telecalling/me'), api.get('/telecalling/me/dashboard'),
+    api.get('/telecalling/me/leads', { params: { status: 'assigned', limit: 10 } }),
+  ])
+    .then(([record, dashboard, leads]) => {
+      setMe(record.data.data); setSummary(dashboard.data.data); setFresh({ rows: leads.data.data, total: leads.data.meta.total }); setError('');
+    })
     .catch((e) => setError(errMsg(e))), []);
   useEffect(() => { load(); }, [load]);
 
@@ -70,6 +77,15 @@ export default function TelecallingWorkspace() {
           </Link>
         ))}
       </div>
+
+      <section className="stack" style={{ gap: 10 }} aria-label="New assigned leads">
+        <div className="row-between" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <h3>New assigned leads ({fresh.total})</h3>
+          <Link to="/dashboard/telecalling/leads" className="small strong">All my leads</Link>
+        </div>
+        {fresh.rows.length === 0 ? <p className="small muted">Nothing new waiting for you.</p>
+          : fresh.rows.map((lead) => <LeadRow key={lead.id} lead={lead} />)}
+      </section>
 
       <div className="card card-p stack" style={{ gap: 10 }}>
         <h3>Next follow-ups</h3>

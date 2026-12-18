@@ -10,7 +10,7 @@ const NEXT_STAGE = {
   nurturing: { to: 'negotiation', label: 'Move to Negotiation' },
 };
 
-export default function LeadCard({ lead, onLogFollowup, onMoveStage, onBook, onOpenDetail, extraSlot }) {
+export default function LeadCard({ lead, onLogFollowup, onMoveStage, onBook, onOpenDetail, onReject, extraSlot }) {
   const next = NEXT_STAGE[lead.status];
   const showBook = lead.status === 'negotiation';
   const showLost = lead.status !== 'booked' && lead.status !== 'lost';
@@ -55,6 +55,9 @@ export default function LeadCard({ lead, onLogFollowup, onMoveStage, onBook, onO
           <button type="button" className="btn btn-xs btn-primary" onClick={() => onBook(lead)}>
             <Check style={{ width: 12, height: 12 }} /> Mark Booked
           </button>
+        )}
+        {onReject && showLost && (
+          <button type="button" className="btn btn-xs btn-ghost" onClick={() => onReject(lead)}>Reject</button>
         )}
         {showLost && (
           <button type="button" className="btn btn-xs" style={{ background: 'transparent', color: 'var(--red-600, #dc2626)' }}

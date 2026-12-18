@@ -92,7 +92,19 @@ export const TELECALLING_STATUS = {
   'site-visit-scheduled': { label: 'Visit scheduled', cls: 'badge-gold' },
   converted: { label: 'Converted', cls: 'badge-green' },
   lost: { label: 'Lost', cls: 'badge-red' },
+  'ready-for-reassignment': { label: 'Ready for reassignment', cls: 'badge-brand' },
+  reassigned: { label: 'Reassigned', cls: 'badge-green' },
 };
+
+// a lead taken up for verification is described in those terms
+const VERIFYING_LABEL = {
+  assigned: 'Verification pending', contacted: 'In progress', 'follow-up': 'Follow-up scheduled', interested: 'Customer interested',
+};
+export const telecallingLabel = (status, trigger) => (trigger && VERIFYING_LABEL[status]) || TELECALLING_STATUS[status].label;
+
+export const TRIGGER_LABEL = { STALE_NO_FOLLOWUP: 'No follow-up', USER_REJECTED: 'Rejected by user' };
+
+export const ENQUIRY_TYPE = { property: 'Property', project: 'Project', service: 'Service', 'bank-auction': 'Bank auction', contact: 'General' };
 
 export const DISPOSITION_LABEL = {
   answered: 'Answered', 'no-answer': 'No answer', busy: 'Busy', 'switched-off': 'Switched off',

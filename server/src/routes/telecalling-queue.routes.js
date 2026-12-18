@@ -14,6 +14,9 @@ const { openLead } = require('../services/enquiry');
 const { writeAudit } = require('../services/audit');
 const { shapeQueuedLead, shapeActivity, shapeCall, LEAD_POPULATE } = require('../services/telecalling/shape');
 const calls = require('../services/telecalling/calls');
+const recipients = require('../services/telecalling/recipients');
+const { applyFilters } = require('../services/telecalling/filters');
+const { history } = require('../services/telecalling/timeline');
 const events = require('../services/telecalling/events');
 const CallEvent = require('../models/TelecallingCallEvent');
 const { Activity, CallLog } = require('../models/TelecallingWork');
@@ -26,20 +29,12 @@ const STATUSES = Lead.TELECALLING_STATUSES;
 
 router.get('/leads', asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
-  const filter = { 'telecalling.status': { $exists: true } };
-  if (req.query.status) {
-    if (!STATUSES.includes(req.query.status)) throw new HttpError(400, 'Invalid status filter');
-    filter['telecalling.status'] = req.query.status;
-  }
+  const filter = applyFilters({ 'telecalling.status': { $exists: true } }, req.query);
   if (req.query.assignee) {
     filter['telecalling.assignee'] = req.query.assignee === 'unassigned' ? null : id.parse(req.query.assignee);
   }
-  if (req.query.q) {
-    const q = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
-    filter.$or = [{ name: q }, { phone: q }];
-  }
   const [rows, total] = await Promise.all([
-    Lead.find(filter).select('+telecalling').sort({ 'telecalling.queuedAt': -1 }).skip(offset).limit(limit).populate(LEAD_POPULATE).lean(),
+    Lead.find(filter).select('+telecalling +rejections +reassignments').sort({ 'telecalling.queuedAt': -1 }).skip(offset).limit(limit).populate(LEAD_POPULATE).lean(),
     Lead.countDocuments(filter),
   ]);
   res.json({ data: rows.map(shapeQueuedLead), meta: { page, limit, total } });
@@ -75,6 +70,40 @@ router.get('/leads/:id/history', asyncHandler(async (req, res) => {
   });
 }));
 
+/** The whole story of one lead, in the queue or not. */
+async function fullLead(value) {
+  const lead = await Lead.findById(id.parse(value)).select('+telecalling +rejections +reassignments').lean();
+  if (!lead?.telecalling) throw new HttpError(404, 'Lead not found');
+  return lead;
+}
+
+router.get('/leads/:id/timeline', asyncHandler(async (req, res) => {
+  const lead = await fullLead(req.params.id);
+  res.json({
+    data: {
+      history: await history(lead),
+      status: lead.telecalling.status,
+      recipient_categories: recipients.categoriesFor(lead).map((key) => ({ key, label: recipients.LABEL[key] })),
+    },
+  });
+}));
+
+router.get('/leads/:id/recipients', asyncHandler(async (req, res) => {
+  const lead = await fullLead(req.params.id);
+  res.json({ data: await recipients.eligible(lead, String(req.query.category || ''), String(req.query.q || '').trim().slice(0, 80)) });
+}));
+
+/** An administrator may pass on any open lead, but not one the customer turned down. */
+router.post('/leads/:id/reassign', asyncHandler(async (req, res) => {
+  const d = z.object({ category: z.enum(['agent', 'owner', 'builder', 'service']), user_id: id, note: z.string().trim().max(500).optional() }).parse(req.body);
+  const lead = await fullLead(req.params.id);
+  const { status } = lead.telecalling;
+  if (['not-interested', 'converted', 'lost'].includes(status)) throw new HttpError(409, `A ${status.replace('-', ' ')} lead is not reassigned`);
+  const to = await recipients.reassign(lead._id, { category: d.category, userId: d.user_id, note: d.note }, req.user, {});
+  await writeAudit(req, { targetUser: to.id, action: 'telecalling_lead_reassign', reason: `lead ${lead._id}` });
+  res.json({ data: { status: 'reassigned', to } });
+}));
+
 router.get('/leads/:id/activity', asyncHandler(async (req, res) => {
   const rows = await Activity.find({ lead: id.parse(req.params.id) }).sort({ createdAt: -1, _id: -1 }).limit(100).populate('by', 'name').lean();
   res.json({ data: rows.map(shapeActivity) });
@@ -84,7 +113,7 @@ router.get('/leads/:id/activity', asyncHandler(async (req, res) => {
 router.post('/leads/:id/reopen', asyncHandler(async (req, res) => {
   const { reason } = z.object({ reason: z.string().trim().min(3, 'Give a reason').max(500) }).parse(req.body);
   const lead = await Lead.findById(id.parse(req.params.id)).select('+telecalling').lean();
-  if (!assignment.FINISHED.includes(lead?.telecalling?.status)) throw new HttpError(409, 'Only a converted or lost lead can be reopened');
+  if (!assignment.FINISHED.includes(lead?.telecalling?.status)) throw new HttpError(409, 'Only a converted, lost or reassigned lead can be reopened');
   const status = lead.telecalling.assignee ? 'assigned' : 'new';
   await Lead.updateOne({ _id: lead._id }, { 'telecalling.status': status });
   await Activity.create({ lead: lead._id, by: req.user._id, type: 'status', text: `Reopened: ${reason}`, from: lead.telecalling.status, to: status });

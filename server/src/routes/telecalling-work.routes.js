@@ -8,15 +8,19 @@ const { CallLog, FollowUp, Activity, DISPOSITIONS, REACHED } = require('../model
 const { shapeQueuedLead, shapeFollowUp, shapeCall, shapeActivity, LEAD_POPULATE } = require('../services/telecalling/shape');
 const followups = require('../services/telecalling/followups');
 const calls = require('../services/telecalling/calls');
+const recipients = require('../services/telecalling/recipients');
+const { applyFilters } = require('../services/telecalling/filters');
+const { history } = require('../services/telecalling/timeline');
+const { writeAudit } = require('../services/audit');
 const superfone = require('../services/superfone/client');
 const { istNow } = require('../services/visitTime');
-const { asyncHandler, paginate, HttpError, escapeRegex, objectId } = require('../utils/helpers');
+const { asyncHandler, paginate, HttpError, objectId } = require('../utils/helpers');
 
 const { FINISHED } = require('../services/telecalling/assignment');
 
 const id = objectId('Invalid id');
 /** What a telecaller may set. `new` and `assigned` belong to assignment. */
-const SETTABLE = ['contacted', 'interested', 'not-interested', 'follow-up', 'site-visit-requested', 'site-visit-scheduled', 'converted', 'lost'];
+const SETTABLE = ['contacted', 'interested', 'not-interested', 'follow-up', 'site-visit-requested', 'site-visit-scheduled', 'converted', 'lost', 'ready-for-reassignment'];
 const NEEDS_REASON = ['not-interested', 'converted', 'lost'];
 const text = (max) => z.string().trim().max(max);
 
@@ -30,7 +34,7 @@ function istToday() {
  *  else's is answered as if it did not exist. */
 async function myLead(req) {
   const lead = await Lead.findOne({ _id: id.parse(req.params.id), 'telecalling.assignee': req.employee._id })
-    .select('+telecalling').populate(LEAD_POPULATE).lean();
+    .select('+telecalling +rejections +reassignments').populate(LEAD_POPULATE).lean();
   if (!lead) throw new HttpError(404, 'Lead not found');
   return lead;
 }
@@ -80,17 +84,9 @@ router.get('/me/dashboard', asyncHandler(async (req, res) => {
 
 router.get('/me/leads', asyncHandler(async (req, res) => {
   const { page, limit, offset } = paginate(req.query);
-  const filter = { 'telecalling.assignee': req.employee._id };
-  if (req.query.status) {
-    if (!Lead.TELECALLING_STATUSES.includes(req.query.status)) throw new HttpError(400, 'Invalid status filter');
-    filter['telecalling.status'] = req.query.status;
-  }
-  if (req.query.q) {
-    const q = new RegExp(escapeRegex(String(req.query.q).trim()), 'i');
-    filter.$or = [{ name: q }, { phone: q }];
-  }
+  const filter = applyFilters({ 'telecalling.assignee': req.employee._id }, req.query);
   const [rows, total] = await Promise.all([
-    Lead.find(filter).select('+telecalling').sort({ 'telecalling.assignedAt': -1 }).skip(offset).limit(limit).populate(LEAD_POPULATE).lean(),
+    Lead.find(filter).select('+telecalling +rejections +reassignments').sort({ 'telecalling.assignedAt': -1 }).skip(offset).limit(limit).populate(LEAD_POPULATE).lean(),
     Lead.countDocuments(filter),
   ]);
   res.json({ data: rows.map(shapeQueuedLead), meta: { page, limit, total } });
@@ -110,6 +106,12 @@ router.get('/me/leads/:id', asyncHandler(async (req, res) => {
       follow_up: followUp ? shapeFollowUp(followUp) : null,
       calls: calls.map(shapeCall),
       activity: activity.map(shapeActivity),
+      history: await history(lead),
+      requirement: {
+        purpose: lead.prefPurpose || null, city: lead.prefCity || null, locality: lead.prefLocality || null,
+        bhk: lead.prefBhk || null, budget_min: lead.budgetMin ?? null, budget_max: lead.budgetMax ?? null, timeline: lead.timeline || null,
+      },
+      recipient_categories: recipients.categoriesFor(lead).map((key) => ({ key, label: recipients.LABEL[key] })),
     },
   });
 }));
@@ -120,7 +122,9 @@ router.post('/me/leads/:id/status', asyncHandler(async (req, res) => {
   stillOpen(lead);
   if (NEEDS_REASON.includes(d.status) && !d.note) throw new HttpError(422, 'Add a short note saying why');
   const previous = lead.telecalling.status;
-  await updateMine(req, lead, { 'telecalling.status': d.status }, { 'telecalling.status': previous });
+  const verification = Lead.schema.path('telecalling').schema.path('verification').schema.path('result').enumValues.includes(d.status)
+    ? { 'telecalling.verification': { result: d.status, note: d.note, by: req.user._id, at: new Date() } } : {};
+  await updateMine(req, lead, { 'telecalling.status': d.status, ...verification }, { 'telecalling.status': previous });
   if (FINISHED.includes(d.status)) {
     await followups.cancelPending(lead._id);
     await followups.syncNext(lead._id);
@@ -154,6 +158,23 @@ router.post('/me/leads/:id/dial', asyncHandler(async (req, res) => {
   res.status(202).json({ data: shapeCall(call) });
 }));
 
+/* ----------------------------------------------------------- reassignment */
+
+router.get('/me/leads/:id/recipients', asyncHandler(async (req, res) => {
+  const lead = await myLead(req);
+  res.json({ data: await recipients.eligible(lead, String(req.query.category || ''), String(req.query.q || '').trim().slice(0, 80)) });
+}));
+
+router.post('/me/leads/:id/reassign', asyncHandler(async (req, res) => {
+  const d = z.object({ category: z.enum(['agent', 'owner', 'builder', 'service']), user_id: id, note: text(500).optional() }).parse(req.body);
+  const lead = await myLead(req);
+  if (lead.telecalling.status !== 'ready-for-reassignment') throw new HttpError(409, 'Mark the lead ready for reassignment first');
+  const to = await recipients.reassign(lead._id, { category: d.category, userId: d.user_id, note: d.note }, req.user,
+    { 'telecalling.assignee': req.employee._id });
+  await writeAudit(req, { targetUser: to.id, action: 'telecalling_lead_reassign', reason: `lead ${lead._id}` });
+  res.json({ data: { status: 'reassigned', to } });
+}));
+
 /* ------------------------------------------------------------- follow-ups */
 
 const dueAt = z.string().datetime({ offset: true, message: 'Pick a date and time' }).transform((v) => new Date(v))
@@ -173,6 +194,10 @@ router.post('/me/leads/:id/followups', asyncHandler(async (req, res) => {
     throw e;
   }
   await followups.syncNext(lead._id);
+  // a lead being verified moves on once the next call is booked
+  if (lead.telecalling.trigger && ['assigned', 'contacted'].includes(lead.telecalling.status)) {
+    await updateMine(req, lead, { 'telecalling.status': 'follow-up' }, { 'telecalling.status': lead.telecalling.status });
+  }
   await log(req, lead, 'followup', [`Follow-up set for ${when(d.due_at)}`, d.note].filter(Boolean).join(': '));
   res.status(201).json({ data: shapeFollowUp(followUp.toObject()) });
 }));

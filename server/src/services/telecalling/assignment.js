@@ -8,7 +8,7 @@ const { istNow } = require('../visitTime');
 const followups = require('./followups');
 const { HttpError } = require('../../utils/helpers');
 
-const FINISHED = ['converted', 'lost'];
+const FINISHED = ['converted', 'lost', 'reassigned'];
 const BATCH = 200;
 const LOCK_MS = 60 * 1000;
 
@@ -76,7 +76,9 @@ async function setAssignee(leadId, to, { method, by, reason, handover } = {}) {
   if (!r.modifiedCount) throw new HttpError(409, 'Someone else just changed this lead. Refresh and try again.');
 
   await followups.handOver(lead._id, to?._id);
-  await TelecallingAssignment.create({ lead: lead._id, from, to: to?._id, method, by, reason: reason || undefined });
+  await TelecallingAssignment.create({
+    lead: lead._id, from, to: to?._id, method, by, reason: reason || undefined, trigger: lead.telecalling.trigger,
+  });
   return true;
 }
 
@@ -106,9 +108,11 @@ async function settings() {
  * Shares the unassigned queue, oldest lead first, among active telecallers who
  * are within working hours and below capacity. Whoever waited longest goes next.
  * With `handover`, only the leads left by terminated telecallers are shared.
+ * With `triggered`, only those a follow-up or rejection trigger put there.
+ * Anyone on a break is passed over (except as the handover policy says).
  * @returns {{ assigned: number, waiting: number, busy?: boolean }}
  */
-async function roundRobin({ by, handover = false } = {}) {
+async function roundRobin({ by, handover = false, triggered = false } = {}) {
   await settings();
   const now = new Date();
   const lock = await TelecallingSettings.findOneAndUpdate(
@@ -118,13 +122,14 @@ async function roundRobin({ by, handover = false } = {}) {
   const unassigned = {
     'telecalling.status': { $exists: true, $nin: FINISHED }, 'telecalling.assignee': null,
     ...(handover ? { 'telecalling.handover': true } : {}),
+    ...(triggered ? { 'telecalling.trigger': { $in: Lead.TRIGGERS } } : {}),
   };
   if (!lock) return { assigned: 0, waiting: await Lead.countDocuments(unassigned), busy: true };
 
   try {
     const clock = istNow();
     const team = (await TelecallingEmployee.find({ employmentStatus: 'active' }).sort({ lastAssignedAt: 1, createdAt: 1 }).lean())
-      .filter((e) => (handover ? eligibleForHandover(e, clock) : atWork(e, clock)));
+      .filter((e) => (handover ? eligibleForHandover(e, clock) : atWork(e, clock) && e.activityStatus !== 'on-break'));
     const open = await Lead.aggregate([
       { $match: { 'telecalling.assignee': { $in: team.map((e) => e._id) }, 'telecalling.status': { $nin: FINISHED } } },
       { $group: { _id: '$telecalling.assignee', n: { $sum: 1 } } },
@@ -162,6 +167,23 @@ async function roundRobin({ by, handover = false } = {}) {
 async function autoAssignIfEnabled() {
   if (!(await settings()).autoAssign) return null;
   return roundRobin();
+}
+
+/**
+ * Shares the triggered leads that are waiting, whether or not automatic
+ * assignment of new enquiries is on. If another assignment run holds the lock,
+ * waits a moment for it, so a rejected lead is not left until the next sweep.
+ */
+async function assignTriggered() {
+  const waiting = () => Lead.exists({
+    'telecalling.trigger': { $in: Lead.TRIGGERS }, 'telecalling.assignee': null, 'telecalling.status': { $nin: FINISHED },
+  });
+  for (let attempt = 0; attempt < 20 && await waiting(); attempt += 1) {
+    const result = await roundRobin({ triggered: true });
+    if (!result.busy) return result;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  return { assigned: 0 };
 }
 
 /**
@@ -224,6 +246,13 @@ function startScheduler(everyMs = 5 * 60 * 1000) {
   finishHandovers(); // a restart may have interrupted one
   setInterval(finishHandovers, 60 * 1000).unref();
   // required here: the call services are not needed to assign leads
+  // leads nobody has followed up: looked for at start-up and hourly. Intake
+  // skips whatever is already queued, so repeating it (or several servers) is safe.
+  const intake = require('./intake');
+  const sweep = () => intake.sweepStale().catch((e) => console.error('[telecalling] follow-up sweep failed:', e.message));
+  sweep();
+  setInterval(sweep, 60 * 60 * 1000).unref();
+  setInterval(() => assignTriggered().catch((e) => console.error('[telecalling] triggered assignment failed:', e.message)), everyMs).unref();
   const events = require('./events');
   const calls = require('./calls');
   setInterval(() => Promise.all([events.processDue(), calls.clearStaleOnCall()])
@@ -232,6 +261,6 @@ function startScheduler(everyMs = 5 * 60 * 1000) {
 }
 
 module.exports = {
-  FINISHED, HANDOVER_POLICIES, handoverPolicy, eligibleForHandover, atWork, setAssignee, tellAssignee, settings, roundRobin, autoAssignIfEnabled, releaseAll,
+  FINISHED, assignTriggered, HANDOVER_POLICIES, handoverPolicy, eligibleForHandover, atWork, setAssignee, tellAssignee, settings, roundRobin, autoAssignIfEnabled, releaseAll,
   handOverWaiting, waitingForHandover, recover, startScheduler,
 };

@@ -7,6 +7,8 @@ import LeadBoard from '../../components/crm/LeadBoard.jsx';
 import LeadFollowupModal from '../../components/crm/LeadFollowupModal.jsx';
 import LeadBookModal from '../../components/crm/LeadBookModal.jsx';
 import LeadDetailDrawer from '../../components/crm/LeadDetailDrawer.jsx';
+import LeadRejectModal from '../../components/crm/LeadRejectModal.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 
 function toBoardRow(l) {
   return {
@@ -33,6 +35,9 @@ export default function Leads() {
   const [followupFor, setFollowupFor] = useState(null);
   const [bookFor, setBookFor] = useState(null);
   const [detailFor, setDetailFor] = useState(null);
+  const [rejectFor, setRejectFor] = useState(null);
+  const { user } = useAuth();
+  const canReject = ['agent', 'owner', 'builder', 'service'].includes(user.role);
 
   const [loadError, setLoadError] = useState('');
 
@@ -66,6 +71,13 @@ export default function Leads() {
     load();
   }
 
+  async function reject(lead, payload) {
+    const { data } = await api.post(`/leads/${lead.id}/reject`, payload);
+    toast.success(data.message);
+    setRejectFor(null);
+    load();
+  }
+
   if (loadError && rows === null) return <LoadError title="We could not load your leads" message={loadError} onRetry={retry} />;
   if (rows === null) return <PageLoader label="Loading leads…" />;
 
@@ -87,6 +99,7 @@ export default function Leads() {
           onMoveStage={moveStage}
           onBook={setBookFor}
           onOpenDetail={setDetailFor}
+          onReject={canReject ? setRejectFor : undefined}
         />
       )}
 
@@ -98,6 +111,7 @@ export default function Leads() {
         <LeadBookModal lead={bookFor} onClose={() => setBookFor(null)}
                         onSubmit={(payload) => book(bookFor, payload)} />
       )}
+      {rejectFor && <LeadRejectModal lead={rejectFor} onClose={() => setRejectFor(null)} onSubmit={(payload) => reject(rejectFor, payload)} />}
       {detailFor && <LeadDetailDrawer lead={detailFor} onClose={() => setDetailFor(null)} />}
     </div>
   );

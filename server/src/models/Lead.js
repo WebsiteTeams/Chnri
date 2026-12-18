@@ -3,7 +3,11 @@ const mongoose = require('mongoose');
 // RNI's own telecalling pipeline, kept apart from the lister's `status` and
 // `assignedTo` (services/telecalling).
 const TELECALLING_STATUSES = ['new', 'assigned', 'contacted', 'interested', 'not-interested', 'follow-up',
-  'site-visit-requested', 'site-visit-scheduled', 'converted', 'lost'];
+  'site-visit-requested', 'site-visit-scheduled', 'converted', 'lost', 'ready-for-reassignment', 'reassigned'];
+/** Why a lead was put in the queue, besides being a new enquiry. */
+const TRIGGERS = ['STALE_NO_FOLLOWUP', 'USER_REJECTED'];
+const VERIFICATION_RESULTS = ['interested', 'ready-for-reassignment', 'not-interested'];
+const userRef = { type: mongoose.Schema.Types.ObjectId, ref: 'User' };
 const telecallingSchema = new mongoose.Schema({
   status: { type: String, enum: TELECALLING_STATUSES },
   channel: { type: String, enum: ['website', 'microsite', 'chatbot', 'admin'] },
@@ -14,7 +18,33 @@ const telecallingSchema = new mongoose.Schema({
   nextFollowUpAt: { type: Date },
   // its telecaller was terminated and nobody else has taken it yet
   handover: { type: Boolean },
+  trigger: { type: String, enum: TRIGGERS },
+  triggeredAt: { type: Date },
+  // what the telecaller concluded after speaking to the customer
+  verification: {
+    type: new mongoose.Schema({
+      result: { type: String, enum: VERIFICATION_RESULTS }, note: String, by: userRef, at: Date,
+    }, { _id: false }),
+  },
+  reassignedTo: userRef,
+  reassignedAt: { type: Date },
 }, { _id: false });
+
+// A portal user turning down a lead, and RNI passing it on. Added to, never edited.
+const rejectionSchema = new mongoose.Schema({
+  by: { ...userRef, required: true },
+  role: { type: String },
+  reason: { type: String, required: true, trim: true, maxlength: 600 },
+  at: { type: Date, default: Date.now },
+});
+const reassignmentSchema = new mongoose.Schema({
+  to: { ...userRef, required: true },
+  category: { type: String, enum: ['agent', 'owner', 'builder', 'service'] },
+  previous: userRef,
+  by: userRef,
+  note: { type: String, trim: true, maxlength: 500 },
+  at: { type: Date, default: Date.now },
+});
 
 const leadSchema = new mongoose.Schema(
   {
@@ -60,6 +90,9 @@ const leadSchema = new mongoose.Schema(
     dedupeKey: { type: String, select: false },
     // present only on leads in RNI's telecalling queue; never sent to listers or buyers
     telecalling: { type: telecallingSchema, select: false },
+    // internal history: never sent to listers or buyers
+    rejections: { type: [rejectionSchema], select: false, default: undefined },
+    reassignments: { type: [reassignmentSchema], select: false, default: undefined },
     notes: {
       type: [{
         text: { type: String, required: true, trim: true, maxlength: 1000 },
@@ -84,6 +117,9 @@ leadSchema.index({ dedupeKey: 1 }, { unique: true, partialFilterExpression: { de
 
 leadSchema.index({ 'telecalling.assignee': 1, 'telecalling.status': 1 });
 leadSchema.index({ 'telecalling.status': 1, 'telecalling.queuedAt': -1 });
+leadSchema.index({ 'telecalling.trigger': 1, 'telecalling.status': 1 });
+leadSchema.index({ lastFollowupAt: 1, createdAt: 1 }); // the daily "no follow-up" sweep
 
 module.exports = mongoose.model('Lead', leadSchema);
 module.exports.TELECALLING_STATUSES = TELECALLING_STATUSES;
+module.exports.TRIGGERS = TRIGGERS;
