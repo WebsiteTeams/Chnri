@@ -37,6 +37,9 @@ import { Chips } from '../../../components/property/FormControls.jsx';
 import FeaturePicker from '../../../microsite/builder/FeaturePicker.jsx';
 import { CONTENT_LENGTH, shownAmenities } from '../../../microsite/builder/features.js';
 import DetailPicker from '../../../microsite/builder/DetailPicker.jsx';
+import {
+  Row, TextRow, ImageChooser, ImagePicker, GalleryPhotos, LocationFields, FooterFields, MenuItems,
+} from '../../../microsite/builder/sectionFields.jsx';
 
 const GROUPS = ['Basic', 'Property', 'Lead Generation', 'Other'];
 const WIDTHS = { desktop: '100%', tablet: '768px', mobile: '390px' };
@@ -55,6 +58,13 @@ function defaultSectionData(type) {
   if (type === 'text') return { heading: '', text: '' };
   return {};
 }
+
+// sections drawn on the brand colour until the lister says otherwise
+const DARK_BY_DEFAULT = ['amenities', 'location', 'pricing', 'footer'];
+// a hero is a photo (or a fixed brand panel), so there is no background to choose
+const NO_TONE = ['hero', 'splitHero'];
+
+const TEXT_SIZES = [['small', 'Small'], ['normal', 'Normal'], ['large', 'Large'], ['xlarge', 'Extra large']];
 
 const ICON_BUTTON = { background: 'transparent', padding: '4px 5px' };
 const ICON = { width: 14, height: 14 };
@@ -364,6 +374,9 @@ export default function MicrositeBuilder() {
   const labelFor = (type) => SECTION_REGISTRY[type]?.label || type;
   const at = selected ? doc.sections.indexOf(selected) : -1;
   const counts = countByType(doc.sections);
+  // what a menu link can point to: each anchor on the page, once
+  const navTargets = [...new Map(doc.sections.filter((x) => x.isVisible !== false && SECTION_REGISTRY[x.sectionType]?.anchor)
+    .map((x) => [SECTION_REGISTRY[x.sectionType].anchor, labelFor(x.sectionType)]).reverse())].reverse();
   const found = filterSections(Object.entries(SECTION_REGISTRY), query);
   const ideas = suggestions(doc.sections, { hasPhotos: propertyImages(property).length > 0, labelFor });
 
@@ -578,7 +591,7 @@ export default function MicrositeBuilder() {
                            onChange={(p) => apply((d) => D.patchTheme(d, p), `theme:${Object.keys(p)}`)} />
           )}
           {panel === 'navbar' && (
-            <NavbarSettings navbar={doc.navbar} property={property} onChange={(p) => apply((d) => D.patchNavbar(d, p), `navbar:${Object.keys(p)}`)} />
+            <NavbarSettings navbar={doc.navbar} property={property} targets={navTargets} onChange={(p) => apply((d) => D.patchNavbar(d, p), `navbar:${Object.keys(p)}`)} />
           )}
           </div>
         </div>
@@ -649,37 +662,6 @@ function Pick({ label, options, value, onChange }) {
     <div className="stack" style={{ gap: 4 }}>
       <span className="tiny muted">{label}</span>
       <Chips label={label} options={options} value={value} onChange={onChange} required />
-    </div>
-  );
-}
-
-function Row({ label, children }) {
-  return (
-    <label className="stack" style={{ gap: 4 }}>
-      <span className="tiny muted">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-/** Thumbnails of the listing's own photos to pick from — `selected` is the
- *  list of chosen URLs, in the order they were picked. */
-function ImageChooser({ images, selected, onToggle }) {
-  if (!images.length) return <p className="tiny muted">This listing has no photos yet.</p>;
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
-      {images.map((src) => {
-        const pos = selected.indexOf(src);
-        return (
-          <button key={src} type="button" onClick={() => onToggle(src)} title={pos >= 0 ? 'Selected' : 'Select'}
-                  style={{ position: 'relative', padding: 0, border: pos >= 0 ? '2px solid var(--navy-800, #0e2a4e)' : '2px solid transparent', borderRadius: 6, overflow: 'hidden', aspectRatio: '4 / 3', cursor: 'pointer', background: 'var(--line)' }}>
-            <img src={src} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: pos >= 0 ? 1 : 0.7 }} />
-            {pos >= 0 && selected.length > 1 && (
-              <span style={{ position: 'absolute', top: 2, left: 2, minWidth: 16, height: 16, borderRadius: 8, background: 'var(--navy-800, #0e2a4e)', color: '#fff', fontSize: 10, fontWeight: 700, lineHeight: '16px', textAlign: 'center' }}>{pos + 1}</span>
-            )}
-          </button>
-        );
-      })}
     </div>
   );
 }
@@ -813,7 +795,7 @@ function BrochureEditor({ property, data, onData }) {
   return (
     <div className="stack" style={{ gap: 8 }} data-brochure-editor>
       <span className="tiny strong">Files to download ({files.length}/{BROCHURE_FILE_LIMIT})</span>
-      <p className="tiny muted">Paste the link to each file (for example a PDF in your own storage). Visitors open it with one click.</p>
+      <p className="tiny muted">Paste the link to each file (for example a PDF in your own storage). Visitors open it with one click. A file is saved once it has a name and a link.</p>
       {files.map((f, i) => (
         <div key={i} className="card card-p stack" style={{ gap: 6, padding: 8 }}>
           <div className="row-between">
@@ -858,7 +840,12 @@ function SectionSettings({ section, property, onData, onSettings }) {
       <div className="stack" style={{ gap: 8 }}>
         {items.map((item, i) => (
           <div key={i} className="card card-p stack" style={{ gap: 6, padding: 8 }}>
-            {itemFields.map((f) => (
+            {itemFields.map((f) => (f.options ? (
+              <select key={f.key} className="input input-sm" aria-label={f.label} value={item[f.key] ?? f.fallback}
+                      onChange={(e) => onData({ [key]: items.map((x, at) => (at === i ? { ...x, [f.key]: Number(e.target.value) } : x)) })}>
+                {f.options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+              </select>
+            ) : (
               <input key={f.key} className="input input-sm" placeholder={f.label}
                      value={typeof item === 'string' ? item : (item[f.key] || '')}
                      onChange={(e) => {
@@ -866,12 +853,12 @@ function SectionSettings({ section, property, onData, onSettings }) {
                        next[i] = typeof item === 'string' ? e.target.value : { ...item, [f.key]: e.target.value };
                        onData({ [key]: next });
                      }} />
-            ))}
+            )))}
             <button type="button" className="btn btn-xs btn-outline" onClick={() => onData({ [key]: items.filter((_, idx) => idx !== i) })}>Remove</button>
           </div>
         ))}
         <button type="button" className="btn btn-xs btn-outline"
-                onClick={() => onData({ [key]: [...items, itemFields.length === 1 ? '' : Object.fromEntries(itemFields.map((f) => [f.key, '']))] })}>
+                onClick={() => onData({ [key]: [...items, itemFields.length === 1 ? '' : Object.fromEntries(itemFields.map((f) => [f.key, f.options ? f.fallback : '']))] })}>
           <Plus style={{ width: 12, height: 12 }} /> Add
         </button>
       </div>
@@ -885,10 +872,10 @@ function SectionSettings({ section, property, onData, onSettings }) {
         <p className="tiny muted">{SECTION_INFO[type]}</p>
       </div>
 
-      {(type === 'hero' || type === 'splitHero' || type === 'overview' || type === 'highlights' || type === 'imageMap' || type === 'gallery' || type === 'masonryGallery' || type === 'amenities' ||
+      {(type === 'overview' || type === 'highlights' || type === 'imageMap' || type === 'gallery' || type === 'masonryGallery' || type === 'amenities' ||
         type === 'floorPlan' || type === 'location' || type === 'ownerInfo' || type === 'pricing' || type === 'enquiryForm' ||
         type === 'callCta' || type === 'whatsappCta' || type === 'siteVisitCta' || type === 'brochureCta' ||
-        type === 'testimonials' || type === 'faq' || type === 'text') && type !== 'splitHero' && (
+        type === 'testimonials' || type === 'faq' || type === 'text' || type === 'imageText') && (
         <Row label="Heading">
           <input className="input input-sm" maxLength={120} value={data.heading || ''} placeholder={type === 'overview' ? 'Property Overview' : undefined}
                  onChange={(e) => onData({ heading: e.target.value })} />
@@ -931,6 +918,7 @@ function SectionSettings({ section, property, onData, onSettings }) {
           <Row label="Title (blank = property title)"><input className="input input-sm" value={data.title || ''} onChange={(e) => onData({ title: e.target.value })} /></Row>
           <Row label="Subtitle"><input className="input input-sm" value={data.subtitle || ''} onChange={(e) => onData({ subtitle: e.target.value })} /></Row>
           <Row label="Button text"><input className="input input-sm" value={data.buttonText || ''} onChange={(e) => onData({ buttonText: e.target.value })} /></Row>
+          <TextRow label="Button link (blank = enquiry form)" placeholder="https://… or #ms-gallery" value={data.buttonLink} onChange={(v) => onData({ buttonLink: v })} />
         </>
       )}
       {type === 'hero' && (
@@ -954,10 +942,13 @@ function SectionSettings({ section, property, onData, onSettings }) {
         </>
       )}
       {type === 'splitHero' && (
-        <Pick label="Photo side" value={settings.imagePosition || 'right'} options={[['left', 'Left'], ['right', 'Right']]} onChange={(v) => onSettings({ imagePosition: v })} />
+        <>
+          <ImagePicker label="Photo (blank = cover photo)" property={property} value={settings.backgroundImage} onChange={(v) => onSettings({ backgroundImage: v })} />
+          <Pick label="Photo side" value={settings.imagePosition || 'right'} options={[['left', 'Left'], ['right', 'Right']]} onChange={(v) => onSettings({ imagePosition: v })} />
+        </>
       )}
 
-      {(type === 'floorPlan' || type === 'callCta' || type === 'whatsappCta' || type === 'siteVisitCta' || type === 'brochureCta' || type === 'hero') && (
+      {(type === 'floorPlan' || type === 'callCta' || type === 'whatsappCta' || type === 'siteVisitCta' || type === 'brochureCta') && (
         <Row label="Button text override"><input className="input input-sm" value={data.buttonText || ''} onChange={(e) => onData({ buttonText: e.target.value })} /></Row>
       )}
       {(type === 'callCta' || type === 'whatsappCta' || type === 'siteVisitCta' || type === 'brochureCta') && (
@@ -972,17 +963,42 @@ function SectionSettings({ section, property, onData, onSettings }) {
       )}
 
       {type === 'highlights' && listField('items', [{ key: 'value', label: 'Highlight' }])}
-      {type === 'testimonials' && listField('items', [{ key: 'name', label: 'Name' }, { key: 'text', label: 'Quote' }])}
+      {type === 'testimonials' && listField('items', [{ key: 'name', label: 'Name' }, { key: 'text', label: 'Quote' },
+        { key: 'rating', label: 'Star rating', fallback: 5, options: [[5, '5 stars'], [4, '4 stars'], [3, '3 stars'], [2, '2 stars'], [1, '1 star'], [0, 'No stars']] }])}
       {type === 'faq' && listField('items', [{ key: 'question', label: 'Question' }, { key: 'answer', label: 'Answer' }])}
       {type === 'text' && <Row label="Text"><textarea className="textarea" rows={4} value={data.text || ''} onChange={(e) => onData({ text: e.target.value })} /></Row>}
       {(type === 'image' || type === 'imageText') && (
         <>
-          <Row label="Image URL"><input className="input input-sm" value={data.image || ''} onChange={(e) => onData({ image: e.target.value })} /></Row>
-          {type === 'imageText' && <Row label="Text"><textarea className="textarea" rows={3} value={data.text || ''} onChange={(e) => onData({ text: e.target.value })} /></Row>}
+          <ImagePicker label="Picture" property={property} value={data.image} onChange={(v) => onData({ image: v })} />
+          <TextRow label="Picture description (for screen readers)" maxLength={160} value={data.alt} onChange={(v) => onData({ alt: v })} />
+          {type === 'imageText' && (
+            <>
+              <Row label="Text"><textarea className="textarea" rows={3} value={data.text || ''} onChange={(e) => onData({ text: e.target.value })} /></Row>
+              <Pick label="Picture side" value={settings.imagePosition || 'left'} options={[['left', 'Left'], ['right', 'Right']]} onChange={(v) => onSettings({ imagePosition: v })} />
+            </>
+          )}
         </>
       )}
+      {(type === 'gallery' || type === 'masonryGallery') && <GalleryPhotos property={property} data={data} onData={onData} />}
+      {type === 'floorPlan' && <ImagePicker label="Floor plan picture (blank = the listing’s)" property={property} value={data.image} onChange={(v) => onData({ image: v })} />}
+      {type === 'location' && <LocationFields data={data} onData={onData} />}
+      {type === 'footer' && <FooterFields data={data} onData={onData} />}
+      {type === 'enquiryForm' && <TextRow label="Subheading" maxLength={200} value={data.subheading} onChange={(v) => onData({ subheading: v })} />}
+      {type === 'spacer' && <Pick label="Height" value={settings.height || 40} options={[[24, 'Small'], [40, 'Normal'], [80, 'Large'], [160, 'Extra large']]} onChange={(v) => onSettings({ height: Number(v) })} />}
 
-      <Pick label="Section background" value={settings.tone || 'light'} options={[['light', 'Light'], ['dark', 'Dark (brand color)']]} onChange={(v) => onSettings({ tone: v })} />
+      {(type === 'image' || type === 'imageText' || type === 'imageMap') && (
+        <Pick label="Picture size" value={settings.imageSize || 'full'} options={[['small', 'Small'], ['medium', 'Medium'], ['full', 'Full width']]} onChange={(v) => onSettings({ imageSize: v })} />
+      )}
+      {(type === 'gallery' || type === 'masonryGallery' || type === 'floorPlan') && (
+        <Pick label={type === 'floorPlan' ? 'Picture size' : 'Photo size'} value={settings.imageSize || 'medium'} options={[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']]} onChange={(v) => onSettings({ imageSize: v })} />
+      )}
+      {type !== 'spacer' && type !== 'divider' && (
+        <Pick label="Text size" value={settings.textSize || 'page'} options={[['page', 'Same as page'], ...TEXT_SIZES]} onChange={(v) => onSettings({ textSize: v })} />
+      )}
+
+      {!NO_TONE.includes(type) && (
+        <Pick label="Section background" value={settings.tone || (DARK_BY_DEFAULT.includes(type) ? 'dark' : 'light')} options={[['light', 'Light'], ['dark', 'Dark (brand color)']]} onChange={(v) => onSettings({ tone: v })} />
+      )}
     </div>
   );
 }
@@ -999,6 +1015,7 @@ function ThemeSettings({ theme, onChange, onPalette }) {
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="strong small">Theme</div>
+      {t.adjusted.length > 0 && <Notice type="info">Too hard to read as chosen, so the page uses a readable colour instead for: {t.adjusted.join(', ')}.</Notice>}
       <div className="stack" style={{ gap: 4 }}>
         <span className="tiny muted">Ready-made colours</span>
         <div className="palettes" role="group" aria-label="Ready-made colours">
@@ -1022,18 +1039,13 @@ function ThemeSettings({ theme, onChange, onPalette }) {
       {pick('buttonStyle', 'Button style', [['solid', 'Solid'], ['outline', 'Outline'], ['pill', 'Pill']])}
       {pick('borderRadius', 'Corner radius', [['none', 'None'], ['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large'], ['full', 'Full']])}
       {pick('fontStyle', 'Font style', [['modern', 'Modern (sans)'], ['classic', 'Classic (serif)'], ['editorial', 'Editorial (serif)']])}
+      {pick('textSize', 'Text size', TEXT_SIZES)}
       {pick('sectionSpacing', 'Section spacing', [['compact', 'Compact'], ['normal', 'Normal'], ['spacious', 'Spacious']])}
     </div>
   );
 }
 
-function NavbarSettings({ navbar = {}, property, onChange }) {
-  const items = navbar.items || [];
-  function updateItem(i, patch) {
-    const next = [...items];
-    next[i] = { ...next[i], ...patch };
-    onChange({ items: next });
-  }
+function NavbarSettings({ navbar = {}, property, targets, onChange }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       <div className="strong small">Navbar</div>
@@ -1049,6 +1061,7 @@ function NavbarSettings({ navbar = {}, property, onChange }) {
       <Row label="Button text (blank = Enquire Now)">
         <input className="input input-sm" maxLength={40} value={navbar.ctaLabel || ''} onChange={(e) => onChange({ ctaLabel: e.target.value })} />
       </Row>
+      <TextRow label="Button link (blank = enquiry form)" placeholder="https://…, tel:… or #ms-gallery" value={navbar.ctaLink} onChange={(v) => onChange({ ctaLink: v })} />
       <Row label="Background color">
         <input type="color" value={navbar.background || '#ffffff'} onChange={(e) => onChange({ background: e.target.value })} style={{ height: 32, width: '100%' }} />
       </Row>
@@ -1056,19 +1069,8 @@ function NavbarSettings({ navbar = {}, property, onChange }) {
         <input type="checkbox" checked={navbar.sticky !== false} onChange={(e) => onChange({ sticky: e.target.checked })} />
         <span className="small">Sticky on scroll</span>
       </label>
-      <div>
-        <div className="tiny muted mb-1">Menu items</div>
-        <div className="stack" style={{ gap: 6 }}>
-          {items.map((it, i) => (
-            <div key={it.key} className="row" style={{ gap: 6 }}>
-              <input className="input input-sm" style={{ flex: 1 }} value={it.label} onChange={(e) => updateItem(i, { label: e.target.value })} />
-              <button type="button" className="btn btn-xs" style={{ background: 'transparent' }} onClick={() => updateItem(i, { visible: it.visible === false })}>
-                {it.visible === false ? <EyeOff style={{ width: 14, height: 14 }} /> : <Eye style={{ width: 14, height: 14 }} />}
-              </button>
-            </div>
-          ))}
-        </div>
-      </div>
+      <MenuItems items={navbar.items} targets={targets} onChange={(next) => onChange({ items: next })}
+                 eye={(on) => (on ? <Eye style={ICON} /> : <EyeOff style={ICON} />)} />
     </div>
   );
 }

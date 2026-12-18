@@ -31,12 +31,13 @@ function keyDetails(p) {
   ].filter(Boolean);
 }
 
-// A long listing title must not fill the whole screen at display size.
+// A long listing title must not fill the whole screen at display size, yet
+// stays larger than the section headings below it (.ms-h2).
 function titleSize(text) {
   const n = String(text || '').length;
-  if (n > 70) return 'clamp(1.7rem, 1.1rem + 2.6vw, 3rem)';
-  if (n > 38) return 'clamp(2.1rem, 1.2rem + 4vw, 4.25rem)';
-  return 'clamp(2.6rem, 1.2rem + 6.4vw, 6.25rem)';
+  if (n > 70) return 'calc(clamp(2.25rem, 1.4rem + 3.6vw, 4.1rem) * var(--ms-fs,1))';
+  if (n > 38) return 'calc(clamp(2.4rem, 1.4rem + 4.2vw, 4.5rem) * var(--ms-fs,1))';
+  return 'calc(clamp(2.6rem, 1.2rem + 6.4vw, 6.25rem) * var(--ms-fs,1))';
 }
 
 export default function Hero({ anchorId = 'ms-hero', property: p, data = {}, settings = {} }) {
@@ -136,7 +137,7 @@ export default function Hero({ anchorId = 'ms-hero', property: p, data = {}, set
         style={{ y: contentY, opacity: contentFade }}
         className={`pointer-events-none relative z-10 mx-auto flex w-full max-w-7xl flex-col gap-5 px-5 pb-28 pt-32 sm:px-8 lg:px-12 ${left ? 'items-start text-left' : 'items-center text-center'}`}
       >
-        <motion.div variants={stagger} className={`flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] ${left ? '' : 'justify-center'}`}>
+        <motion.div variants={stagger} className={`flex flex-wrap items-center gap-2 text-[length:calc(11px*var(--ms-fs,1))] font-semibold uppercase tracking-[0.2em] ${left ? '' : 'justify-center'}`}>
           <motion.span variants={pop} className="rounded-full px-3 py-1.5" style={{ background: 'var(--ms-secondary)', color: 'var(--ms-on-secondary)' }}>
             {PURPOSE_LABEL[p.purpose] || 'For Sale'}
           </motion.span>
@@ -171,7 +172,7 @@ export default function Hero({ anchorId = 'ms-hero', property: p, data = {}, set
         {/* price + key details + actions on one glass panel */}
         <motion.div variants={rise} className={`ms-glass-panel ms-glass-deep pointer-events-auto mt-3 flex w-full max-w-4xl flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center lg:gap-8 ${left ? '' : 'lg:mx-auto'}`}>
           <div className={`shrink-0 ${left ? '' : 'lg:text-left'}`}>
-            <div className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-70">{p.price_range ? 'Price range' : 'Price'}</div>
+            <div className="text-[length:calc(11px*var(--ms-fs,1))] font-semibold uppercase tracking-[0.2em] opacity-70">{p.price_range ? 'Price range' : 'Price'}</div>
             <div className="ms-display mt-1 text-3xl font-bold tracking-tight sm:text-4xl" style={{ color: 'var(--ms-secondary)' }}>
               {price.main} <span className="text-base font-medium opacity-80" style={{ color: 'var(--ms-paper)' }}>{price.suffix}</span>
             </div>
@@ -182,8 +183,8 @@ export default function Hero({ anchorId = 'ms-hero', property: p, data = {}, set
             <motion.dl variants={stagger} className="grid flex-1 grid-cols-2 gap-x-6 gap-y-3 text-left sm:flex sm:flex-wrap sm:gap-x-8" style={{ margin: 0 }}>
               {details.map(([label, value]) => (
                 <motion.div key={label} variants={rise}>
-                  <dt className="text-[10.5px] font-semibold uppercase tracking-[0.18em] opacity-60">{label}</dt>
-                  <dd className="mt-0.5 text-[15px] font-semibold" style={{ margin: 0 }}>{value}</dd>
+                  <dt className="text-[length:calc(10.5px*var(--ms-fs,1))] font-semibold uppercase tracking-[0.18em] opacity-60">{label}</dt>
+                  <dd className="mt-0.5 text-[length:calc(15px*var(--ms-fs,1))] font-semibold" style={{ margin: 0 }}>{value}</dd>
                 </motion.div>
               ))}
             </motion.dl>

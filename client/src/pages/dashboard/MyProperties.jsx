@@ -8,7 +8,7 @@ import Timeline from '../../components/property/Timeline.jsx';
 import PublishListing from '../../components/property/PublishListing.jsx';
 import { AVAILABILITY_LABEL, MICROSITE_LABEL, PUBLISHING_LABEL, VERIFICATION_LABEL, reference } from '../../components/property/lifecycle.js';
 import { money, shortDate, shareUrl, PURPOSE_LABEL } from '../../utils/format.js';
-import { Home, Plus, Edit, Trash, Eye, Inbox, Send, Layers, Grid, Document } from '../../components/Icons.jsx';
+import { Home, Plus, Edit, Trash, Eye, Inbox, Send, Layers, Grid, Document, Play } from '../../components/Icons.jsx';
 
 const FILTERS = [
   ['all', 'All', () => true],
@@ -132,6 +132,7 @@ export default function MyProperties() {
                     <Link to={`/dashboard/property/${p.id}/status`} className="btn btn-xs btn-dark">{p.status === 'pending' ? 'View verification status' : 'View submission'}</Link>
                     <Link to={`/dashboard/property/${p.id}/edit`} className="btn btn-xs btn-outline"><Edit /> {p.status === 'rejected' ? 'Edit and resubmit' : 'Edit'}</Link>
                     {p.missing_documents.length > 0 && p.status !== 'active' && <Link to={`/dashboard/property/${p.id}/status`} className="btn btn-xs btn-outline"><Document /> Upload missing documents</Link>}
+                    <Link to={`/dashboard/video-studio/new?kind=property&id=${p.id}`} className="btn btn-xs btn-outline"><Play /> Create Promotional Video</Link>
                     <Link to={design} className="btn btn-xs btn-outline"><Layers /> {p.microsite ? 'Continue microsite' : 'Design microsite'}</Link>
                     {p.microsite && <a className="btn btn-xs btn-outline" target="_blank" rel="noopener noreferrer" href={`/site/${p.microsite.slug}${p.microsite_state === 'published' ? '' : '?preview=1'}`}><Eye /> {p.microsite_state === 'published' ? 'Open microsite' : 'Preview microsite'}</a>}
                     {listed && p.microsite && p.microsite_state !== 'published' && (

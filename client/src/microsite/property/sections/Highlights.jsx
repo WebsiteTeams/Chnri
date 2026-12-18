@@ -18,7 +18,7 @@ export default function Highlights({ anchorId = 'ms-highlights', data = {}, sett
               {String(i + 1).padStart(2, '0')}
             </span>
             <hr className="ms-rule" />
-            <p className="text-[15.5px] leading-relaxed">{item}</p>
+            <p className="text-[length:calc(15.5px*var(--ms-fs,1))] leading-relaxed">{item}</p>
           </Card>
         ))}
       </Stagger>

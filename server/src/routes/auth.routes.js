@@ -11,7 +11,7 @@ const { asyncHandler, makeSlug, nn, parseJson, paginate, HttpError, toSnakeCase 
 const Notification = require('../models/Notification');
 const { scopePortals, reviewersFor, isStaff } = require('../services/staffScope');
 const loginThrottle = require('../services/loginThrottle');
-const { passwordProblem } = require('../utils/passwordPolicy');
+const { passwordProblem, registrationPasswordProblem } = require('../utils/passwordPolicy');
 const { registration, passwordChange, recovery, resetAttempt } = require('../middleware/rateLimits');
 const accountRecovery = require('../services/accountRecovery');
 const TelecallingEmployee = require('../models/TelecallingEmployee');
@@ -41,7 +41,7 @@ const registerSchema = z.object({
   experience_years: z.coerce.number().int().min(0).max(70).optional(),
   city: z.string().max(80).optional(),
 }).superRefine((d, ctx) => {
-  const problem = passwordProblem(d.password, d);
+  const problem = registrationPasswordProblem(d.password);
   if (problem) ctx.addIssue({ code: 'custom', path: ['password'], message: problem });
 });
 

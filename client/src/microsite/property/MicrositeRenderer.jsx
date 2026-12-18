@@ -3,7 +3,7 @@ import { MotionConfig, motion, useScroll, useSpring, AnimatePresence } from 'fra
 import '../microsite.css';
 import './premium.css';
 import { SECTION_REGISTRY } from './registry.js';
-import { resolveTheme } from './theme.js';
+import { resolveTheme, TEXT_SCALE } from './theme.js';
 import MicrositeNavbar from './MicrositeNavbar.jsx';
 import ThemedButton from './ThemedButton.jsx';
 import { Phone } from '../../components/Icons.jsx';
@@ -91,7 +91,7 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
     if (!body || root.parentElement?.tagName !== 'MAIN') return undefined;
     setFullPage(true);
     body.classList.add('ms-themed');
-    body.style.setProperty('--ms-primary', theme.primaryColor);
+    body.style.setProperty('--ms-primary', theme.cssVars['--ms-primary']);
     body.style.setProperty('--ms-on-primary', theme.cssVars['--ms-on-primary']);
     return () => {
       body.classList.remove('ms-themed');
@@ -142,7 +142,8 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
           if (!entry) return null;
           const Comp = entry.component;
           const key = s.id || `${s.sectionType}-${i}`;
-          const body = (
+          const own = TEXT_SCALE[s.settings?.textSize];
+          const section = (
             <Comp
               key={key}
               anchorId={anchorFor(s.sectionType)}
@@ -152,6 +153,8 @@ export default function MicrositeRenderer({ property, sections = [], theme: them
               theme={theme}
             />
           );
+          // `contents`: passes the section's own text size down without adding a box
+          const body = own ? <div key={key} style={{ display: 'contents', '--ms-fs': own }}>{section}</div> : section;
           if (!editor) return body;
           return (
             <div key={key} className={`ms-edit ${editor.selectedId === s.id ? 'on' : ''}`} data-ms-edit={s.id}

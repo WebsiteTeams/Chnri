@@ -16,6 +16,9 @@ function withoutContactLinks(value) {
   return value;
 }
 
+// a typed number or address is contact detail too, link or not
+const withoutContacts = ({ phone, email, ...rest } = {}) => rest;
+
 function publicPage({ microsite, content, sections, property, draft }) {
   const open = draft || property.contact_allowed;
   const clean = (v) => (open ? v : withoutContactLinks(v));
@@ -37,7 +40,7 @@ function publicPage({ microsite, content, sections, property, draft }) {
       sectionType: s.sectionType,
       sectionOrder: s.sectionOrder,
       isVisible: s.isVisible,
-      sectionData: clean(s.sectionData || {}),
+      sectionData: clean(!open && s.sectionType === 'footer' ? withoutContacts(s.sectionData) : s.sectionData || {}),
       settings: clean(s.settings || {}),
     })),
     property,

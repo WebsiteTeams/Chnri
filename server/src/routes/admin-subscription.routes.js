@@ -16,9 +16,10 @@ const isId = (v) => /^[0-9a-fA-F]{24}$/.test(String(v));
 const planBody = z.object({
   name: z.string().trim().min(2).max(80), description: z.string().trim().max(500).optional(), active: z.boolean().default(true),
   bankAuctionListings: z.boolean().default(true), bankAuctionQuota: z.coerce.number().int().min(0).max(100000).default(0),
+  videoStudio: z.boolean().default(false), videoQuota: z.coerce.number().int().min(0).max(100000).default(0),
   periodDays: z.coerce.number().int().min(1).max(3650).default(365), price: z.coerce.number().min(0).optional(),
 });
-const planView = (p) => ({ id: String(p._id), name: p.name, slug: p.slug, description: p.description || '', active: p.active, bankAuctionListings: !!p.features?.bankAuctionListings, bankAuctionQuota: p.bankAuctionQuota, periodDays: p.periodDays, price: p.price ?? null });
+const planView = (p) => ({ id: String(p._id), name: p.name, slug: p.slug, description: p.description || '', active: p.active, bankAuctionListings: !!p.features?.bankAuctionListings, bankAuctionQuota: p.bankAuctionQuota, videoStudio: !!p.features?.videoStudio, videoQuota: p.videoQuota || 0, periodDays: p.periodDays, price: p.price ?? null });
 
 router.get('/plans', asyncHandler(async (_req, res) => {
   res.json({ data: (await SubscriptionPlan.find({}).sort({ createdAt: 1 }).lean()).map(planView) });
@@ -29,7 +30,7 @@ router.post('/plans', asyncHandler(async (req, res) => {
   const slugify = require('slugify');
   const plan = await SubscriptionPlan.create({
     name: d.name, slug: slugify(d.name, { lower: true, strict: true }), description: d.description, active: d.active,
-    features: { bankAuctionListings: d.bankAuctionListings }, bankAuctionQuota: d.bankAuctionQuota, periodDays: d.periodDays, price: d.price, createdBy: req.user._id,
+    features: { bankAuctionListings: d.bankAuctionListings, videoStudio: d.videoStudio }, bankAuctionQuota: d.bankAuctionQuota, videoQuota: d.videoQuota, periodDays: d.periodDays, price: d.price, createdBy: req.user._id,
   }).catch((e) => { throw e.code === 11000 ? new HttpError(409, 'A plan with that name already exists') : e; });
   await writeAudit(req, { action: 'subscription_plan_create', reason: plan.name });
   res.status(201).json({ data: planView(plan) });
@@ -44,6 +45,8 @@ router.put('/plans/:planId', asyncHandler(async (req, res) => {
   if (d.active !== undefined) plan.active = d.active;
   if (d.bankAuctionListings !== undefined) plan.set('features.bankAuctionListings', d.bankAuctionListings);
   if (d.bankAuctionQuota !== undefined) plan.bankAuctionQuota = d.bankAuctionQuota;
+  if (d.videoStudio !== undefined) plan.set('features.videoStudio', d.videoStudio);
+  if (d.videoQuota !== undefined) plan.videoQuota = d.videoQuota;
   if (d.periodDays !== undefined) plan.periodDays = d.periodDays;
   if (d.price !== undefined) plan.price = d.price;
   await plan.save(); // people who already hold the plan keep the terms they were given
@@ -57,7 +60,7 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json({
     data: rows.map((s) => ({
       id: String(s._id), user: s.user ? { id: String(s.user._id), name: s.user.name, email: s.user.email, role: s.user.role } : null, plan: s.plan?.name || null, status: s.status,
-      startsAt: s.startsAt, endsAt: s.endsAt, quota: s.bankAuctionQuota, used: s.bankAuctionUsed, remaining: Math.max(0, s.bankAuctionQuota - s.bankAuctionUsed), note: s.note || null,
+      startsAt: s.startsAt, endsAt: s.endsAt, quota: s.bankAuctionQuota, used: s.bankAuctionUsed, remaining: Math.max(0, s.bankAuctionQuota - s.bankAuctionUsed), videoQuota: s.videoQuota || 0, videoUsed: s.videoUsed || 0, note: s.note || null,
       active: s.status === 'ACTIVE' && new Date(s.endsAt) > new Date(),
     })),
     total: await UserSubscription.countDocuments({}), page, limit,

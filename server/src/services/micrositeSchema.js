@@ -123,6 +123,7 @@ const themeInput = z.object({
   borderRadius: z.enum(['none', 'sm', 'md', 'lg', 'full']).optional(),
   fontStyle: z.enum(['classic', 'modern', 'editorial']).optional(),
   sectionSpacing: z.enum(['compact', 'normal', 'spacious']).optional(),
+  textSize: z.enum(['small', 'normal', 'large', 'xlarge']).optional(),
 }).partial();
 
 const navbarInput = z.object({

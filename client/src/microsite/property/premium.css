@@ -48,12 +48,17 @@
 /* Anchor jumps land just clear of the (scrolled) navbar. */
 .msb section[id], .msb footer[id] { scroll-margin-top: 58px; }
 .msb .ms-container { position: relative; margin-inline: auto; width: 100%; }
+/* text with no size of its own, and the shared enquiry form, follow too */
+.msb .ms-section { font-size: calc(1rem * var(--ms-fs,1)); }
+.msb .ms-form-card { zoom: var(--ms-fs,1); }
+/* a link or other unbroken run wraps instead of being cut off at the edge */
+.msb .ms-container, .msb .ms-container .break-words { overflow-wrap: anywhere; }
 
 .msb .ms-tone-light {
   background: var(--ms-bg);
   color: var(--ms-text);
   --ms-fg-muted: var(--ms-muted);
-  --ms-accent: var(--ms-primary);
+  --ms-accent: var(--ms-accent-light, var(--ms-primary));
   --ms-card: color-mix(in srgb, var(--ms-paper) 82%, var(--ms-bg));
   --ms-card-line: var(--ms-line);
   --ms-card-shadow: 0 1px 2px color-mix(in srgb, var(--ms-text) 5%, transparent), 0 18px 40px -24px color-mix(in srgb, var(--ms-text) 22%, transparent);
@@ -117,7 +122,7 @@
 .msb .ms-display { font-family: var(--ms-font-display); }
 .msb .ms-eyebrow {
   display: inline-flex; align-items: center; gap: 12px;
-  font-size: 11.5px; font-weight: 600; letter-spacing: .26em; text-transform: uppercase;
+  font-size: calc(11.5px * var(--ms-fs,1)); font-weight: 600; letter-spacing: .26em; text-transform: uppercase;
   color: var(--ms-fg-muted);
 }
 .msb .ms-eyebrow::before { content: ''; width: 28px; height: 1px; background: var(--ms-accent); flex: none; }
@@ -126,17 +131,17 @@
 .msb[data-ms-font='editorial'] .ms-eyebrow::before {
   content: counter(ms-sec, decimal-leading-zero);
   width: auto; height: auto; background: none;
-  font-family: var(--ms-font-display); font-style: italic; font-size: 14px; letter-spacing: 0; color: var(--ms-accent);
+  font-family: var(--ms-font-display); font-style: italic; font-size: calc(14px * var(--ms-fs,1)); letter-spacing: 0; color: var(--ms-accent);
 }
 .msb .ms-h2 {
   font-family: var(--ms-font-display);
-  font-size: clamp(2rem, 1.25rem + 3.1vw, 3.5rem);
+  font-size: calc(clamp(2rem, 1.25rem + 3.1vw, 3.5rem) * var(--ms-fs,1));
   line-height: 1.05; letter-spacing: -.022em; font-weight: 600; text-wrap: balance;
 }
 .msb[data-ms-font='modern'] .ms-h2 { font-weight: 700; letter-spacing: -.03em; }
 .msb[data-ms-font='classic'] .ms-h2 { font-weight: 500; }
-.msb .ms-h3 { font-family: var(--ms-font-display); font-size: clamp(1.25rem, 1.1rem + .6vw, 1.6rem); line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
-.msb .ms-lead { font-size: clamp(1rem, .95rem + .3vw, 1.16rem); line-height: 1.75; color: var(--ms-fg-muted); max-width: 62ch; }
+.msb .ms-h3 { font-family: var(--ms-font-display); font-size: calc(clamp(1.25rem, 1.1rem + .6vw, 1.6rem) * var(--ms-fs,1)); line-height: 1.2; font-weight: 600; letter-spacing: -.01em; }
+.msb .ms-lead { font-size: calc(clamp(1rem, .95rem + .3vw, 1.16rem) * var(--ms-fs,1)); line-height: 1.75; color: var(--ms-fg-muted); max-width: 62ch; }
 .msb .ms-muted { color: var(--ms-fg-muted); }
 .msb .ms-accent { color: var(--ms-accent); }
 
@@ -171,7 +176,7 @@
 .msb .ms-icon svg { width: 20px; height: 20px; }
 .msb .ms-chip {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  padding: 6px 12px; border-radius: 999px; font-size: calc(12.5px * var(--ms-fs,1)); font-weight: 600;
   background: color-mix(in srgb, var(--ms-accent) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--ms-accent) 22%, transparent);
 }
@@ -183,12 +188,12 @@
   position: relative; overflow: hidden; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   padding: 14px 26px; min-height: 48px;
-  font-size: 14px; font-weight: 600; letter-spacing: .01em; line-height: 1; white-space: nowrap; text-decoration: none;
+  font-size: calc(14px * var(--ms-fs,1)); font-weight: 600; letter-spacing: .01em; line-height: 1; white-space: nowrap; text-decoration: none;
   border: 1.5px solid transparent; border-radius: var(--ms-btn-radius);
   transition: background-color .3s var(--ms-ease), color .3s var(--ms-ease), border-color .3s var(--ms-ease), box-shadow .4s var(--ms-ease);
 }
 .msb .ms-btn svg { width: 16px; height: 16px; flex: none; transition: transform .4s var(--ms-ease); }
-.msb .ms-btn-sm { padding: 10px 18px; min-height: 40px; font-size: 13px; }
+.msb .ms-btn-sm { padding: 10px 18px; min-height: 40px; font-size: calc(13px * var(--ms-fs,1)); }
 .msb .ms-btn-primary { background: var(--ms-primary); color: var(--ms-on-primary); box-shadow: 0 14px 30px -14px color-mix(in srgb, var(--ms-primary) 70%, transparent); }
 .msb[data-ms-button='outline'] .ms-btn-primary { background: transparent; color: var(--ms-primary); border-color: var(--ms-primary); box-shadow: none; }
 .msb .ms-btn-secondary { background: transparent; color: inherit; border-color: color-mix(in srgb, currentColor 30%, transparent); }
@@ -319,7 +324,7 @@
   color: var(--ms-on-primary, #fff); background: var(--ms-primary, #0e2a4e); box-shadow: 0 14px 30px -10px rgba(0,0,0,.45), 0 0 0 3px rgba(255,255,255,.6); }
 .ms-fab:focus-visible { outline: 3px solid var(--ms-secondary, #e4a11b); outline-offset: 3px; }
 .ms-fab-whatsapp { background: #1fa855; color: #fff; }
-.ms-fab-tip { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+.ms-fab-tip { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px; font-size: calc(13px * var(--ms-fs,1)); font-weight: 600;
   background: #111; color: #fff; opacity: 0; pointer-events: none; transition: opacity .2s; }
 .ms-fab:hover .ms-fab-tip, .ms-fab:focus-visible .ms-fab-tip { opacity: 1; }
 body:has(.botdock.is-open) .ms-contact { opacity: 0; pointer-events: none; }
@@ -395,7 +400,7 @@ html:has(.msb) { scroll-behavior: smooth; }
 }
 .msb .ms-section + .ms-section::after { left: 12%; right: 12%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ms-secondary) 55%, transparent), transparent); opacity: .55; }
 .msb .ms-tone-light {
-  --ms-card: var(--ms-paper);
+  --ms-card: var(--ms-card-light, var(--ms-paper));
   --ms-card-shadow: var(--ms-shadow-soft);
 }
 .msb .ms-tone-dark {
@@ -403,13 +408,13 @@ html:has(.msb) { scroll-behavior: smooth; }
 }
 
 /* Headings */
-.msb .ms-eyebrow { gap: 14px; font-size: 11px; letter-spacing: .3em; font-weight: 700; color: var(--ms-accent); }
+.msb .ms-eyebrow { gap: 14px; font-size: calc(11px * var(--ms-fs,1)); letter-spacing: .3em; font-weight: 700; color: var(--ms-accent); }
 .msb .ms-eyebrow::before { width: 40px; height: 1.5px; background: var(--ms-gold); border-radius: 2px; }
-.msb .ms-h2 { font-size: clamp(2.1rem, 1.3rem + 3.4vw, 3.9rem); line-height: 1.02; letter-spacing: -.035em; }
+.msb .ms-h2 { font-size: calc(clamp(2.1rem, 1.3rem + 3.4vw, 3.9rem) * var(--ms-fs,1)); line-height: 1.02; letter-spacing: -.035em; }
 .msb .ms-h2::after {
   content: ''; display: block; width: 64px; height: 3px; margin-top: 22px; border-radius: 3px; background: var(--ms-gold);
 }
-.msb .ms-lead { font-size: clamp(1.02rem, .96rem + .35vw, 1.2rem); line-height: 1.8; }
+.msb .ms-lead { font-size: calc(clamp(1.02rem, .96rem + .35vw, 1.2rem) * var(--ms-fs,1)); line-height: 1.8; }
 .msb .ms-tone-light .ms-lead { color: color-mix(in srgb, var(--ms-text) 70%, transparent); }
 
 /* Cards: a gradient hairline instead of a flat border, softer lift */
@@ -466,6 +471,8 @@ html:has(.msb) { scroll-behavior: smooth; }
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--ms-secondary) 80%, #fff), transparent);
 }
 .msb .ms-glass-panel { position: relative; }
+/* …except the phone action bar, which stays pinned to the screen. */
+.msb .ms-glass-panel.fixed { position: fixed; }
 .msb .ms-hero-media img { filter: saturate(1.06) contrast(1.03); }
 
 /* Imagery */
@@ -481,14 +488,18 @@ html:has(.msb) { scroll-behavior: smooth; }
   position: relative; border-radius: var(--ms-radius-xl); overflow: hidden;
   box-shadow: 0 2px 4px color-mix(in srgb, var(--ms-shade) 8%, transparent), 0 50px 90px -44px color-mix(in srgb, var(--ms-shade) 55%, transparent);
 }
+/* the form is a white sheet whatever the theme's text colour is */
+.msb .ms-form-card { color: #111827; }
 .msb .ms-form-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--ms-gold); }
 .msb .ms-form-card .input, .msb .ms-form-card .textarea, .msb .ms-form-card .select { border-radius: calc(var(--ms-radius) - 2px); }
 
 /* Navbar and footer */
 .msb header { box-shadow: 0 1px 0 color-mix(in srgb, currentColor 8%, transparent); }
-.msb .ms-nav-link { letter-spacing: .04em; font-size: 13px; text-transform: none; }
+.msb .ms-nav-link { letter-spacing: .04em; font-size: calc(13px * var(--ms-fs,1)); text-transform: none; }
 .msb footer.ms-section { padding-block: calc(var(--ms-pad-y) * 1.1); }
 .msb footer.ms-section .ms-display { background: var(--ms-gold); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* on a light footer the accent can be as pale as the page */
+.msb footer.ms-tone-light .ms-display { background: none; color: var(--ms-accent); }
 .msb footer.ms-section::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--ms-gold); opacity: .9; }
 
 /* Small screens: keep the finish, trim the weight */

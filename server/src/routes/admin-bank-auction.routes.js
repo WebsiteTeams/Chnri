@@ -18,6 +18,7 @@ const wf = require('../services/bankAuction/workflow');
 const { applyDates } = require('../services/bankAuction/lifecycle');
 
 router.use(requireRole('admin'));
+router.use('/imports', require('./admin-bank-auction-import.routes')); // before '/:id', which would take 'imports' for an id
 
 const isId = (v) => /^[0-9a-fA-F]{24}$/.test(String(v));
 async function load(req, select = '') {
@@ -98,6 +99,7 @@ router.get('/', asyncHandler(async (req, res) => {
     filter = { _id: { $in: ids } };
   } else if (TABS[tab]) filter = { ...TABS[tab] };
   else throw new HttpError(400, 'Unknown tab');
+  if (req.query.imported === '1') filter['importMeta.batch'] = { $exists: true };
   const q = String(req.query.q || '').trim().slice(0, 80);
   if (q) {
     const re = new RegExp(escapeRegex(q), 'i');

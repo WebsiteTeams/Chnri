@@ -83,6 +83,22 @@ export default function AdminBankAuctionDetail() {
         <Notice type="info">This listing was approved before and changed afterwards. The version approved earlier is kept: reserve price {l.approvedSnapshot.financial?.reservePrice ? money(l.approvedSnapshot.financial.reservePrice) : '—'}, EMD {l.approvedSnapshot.financial?.emdAmount ? money(l.approvedSnapshot.financial.emdAmount) : '—'}, auction {dayOnly(l.approvedSnapshot.auction?.startDate)}.</Notice>
       )}
 
+      {l.imported && (
+        <section className="card card-p">
+          <h3>Bulk import</h3>
+          <p className="small muted mt-1">Created from a spreadsheet, not typed in by hand. It still needs the normal verification; the notice documents and photos are usually missing, so request corrections if so.</p>
+          <dl className="ba-rows mt-2">
+            <div><dt>Batch</dt><dd><Link to={`/dashboard/admin/bank-auction-imports/${l.imported.batchId}`} className="strong" style={{ textDecoration: 'underline' }}>{l.imported.reference}</Link> · row {l.imported.row}</dd></div>
+            <div><dt>Contact</dt><dd>{[l.imported.contactPerson, l.imported.contactNumber, l.imported.contactEmail].filter(Boolean).join(' · ') || val('')}</dd></div>
+            <div><dt>Inspection time</dt><dd>{val(l.imported.inspectionTime)}</dd></div>
+            <div><dt>Picture files</dt><dd>{l.imported.imageFiles.length ? l.imported.imageFiles.map((n) => <div key={n}>{n} <span className={`badge ${l.imported.imageFilesDone.some((d) => d.toLowerCase() === n.toLowerCase()) ? 'badge-green' : 'badge-amber'}`}>{l.imported.imageFilesDone.some((d) => d.toLowerCase() === n.toLowerCase()) ? 'attached' : 'not uploaded'}</span></div>) : val('')}</dd></div>
+            <div><dt>Notes</dt><dd>{val(l.imported.notes)}</dd></div>
+            <div><dt>Document links</dt><dd>{l.imported.documentUrls.length ? l.imported.documentUrls.map((u) => <div key={u}><a href={u} target="_blank" rel="noopener noreferrer nofollow" style={{ textDecoration: 'underline', overflowWrap: 'anywhere' }}>{u}</a></div>) : val('')}</dd></div>
+          </dl>
+          <p className="tiny muted mt-1">These links were typed by the submitter. Open them only if you trust the address; nothing was downloaded.</p>
+        </section>
+      )}
+
       <div className="grid g-2">
         <section className="card card-p">
           <h3>Submitter</h3>

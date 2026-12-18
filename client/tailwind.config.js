@@ -1,4 +1,9 @@
 /** @type {import('tailwindcss').Config} */
+// Tailwind's own type scale, multiplied by --ms-fs: the microsite's "Text
+// size" setting. It is 1 everywhere else, so nothing else changes.
+const scaled = (rem) => `calc(${rem}rem * var(--ms-fs, 1))`;
+const size = (font, line) => [scaled(font), { lineHeight: line === null ? '1' : scaled(line) }];
+
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   // Preflight resets margins/typography globally, which would collide with
@@ -11,6 +16,18 @@ export default {
   corePlugins: { preflight: false, container: false },
   theme: {
     extend: {
+      fontSize: {
+        xs: size(0.75, 1),
+        sm: size(0.875, 1.25),
+        base: size(1, 1.5),
+        lg: size(1.125, 1.75),
+        xl: size(1.25, 1.75),
+        '2xl': size(1.5, 2),
+        '3xl': size(1.875, 2.25),
+        '4xl': size(2.25, 2.5),
+        '5xl': size(3, null),
+        '6xl': size(3.75, null),
+      },
       colors: {
         cream: '#F5F2EC',
         ink: '#111111',

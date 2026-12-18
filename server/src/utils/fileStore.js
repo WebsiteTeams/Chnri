@@ -28,7 +28,7 @@ async function find(bucketName, filename) {
   return file || null;
 }
 
-const openDownload = (bucketName, file) => bucket(bucketName).openDownloadStream(file._id);
+const openDownload = (bucketName, file, range) => bucket(bucketName).openDownloadStream(file._id, range);
 
 /** The whole file, or null when it is not stored. */
 async function read(bucketName, filename) {

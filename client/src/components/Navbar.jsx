@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import api from '../api/client.js';
 import { ROLE_LABEL } from '../utils/format.js';
 import { Avatar } from './ui.jsx';
 import Logo from './Logo.jsx';
 import NotificationBell from './NotificationBell.jsx';
 import {
-  Menu, X, ChevronDown, Plus, Dashboard, Inbox, Heart, Settings, Logout, User,
+  Menu, X, ChevronDown, Plus, Dashboard, Inbox, Heart, Settings, Logout, User, Briefcase,
 } from './Icons.jsx';
 
 const LINKS = [
@@ -17,6 +18,7 @@ const LINKS = [
   { to: '/agents', label: 'Agents' },
   { to: '/builders', label: 'Builders' },
   { to: '/services', label: 'Services' },
+  { to: '/jobs', label: 'Jobs' },
 ];
 
 export default function Navbar() {
@@ -36,6 +38,15 @@ export default function Navbar() {
   }, []);
 
   useEffect(() => { setMenu(false); setDrawer(false); }, [loc.pathname, loc.search]);
+
+  // "Job Updates" is offered only to users who have applied for a job
+  const [hasApplied, setHasApplied] = useState(false);
+  useEffect(() => {
+    if (user?.role !== 'buyer') { setHasApplied(false); return undefined; }
+    let live = true;
+    api.get('/jobs/my-applications', { params: { limit: 1 } }).then((r) => live && setHasApplied(r.data.total > 0)).catch(() => {});
+    return () => { live = false; };
+  }, [user?.id, user?.role, loc.pathname]);
 
   useEffect(() => {
     const onClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setMenu(false); };
@@ -97,6 +108,7 @@ export default function Navbar() {
                       <>
                         <Link to="/account/enquiries"><Inbox /> My Enquiries</Link>
                         <Link to="/account/visits"><Inbox /> My Site Visits</Link>
+                        {hasApplied && <Link to="/account/job-updates"><Briefcase /> Job Updates</Link>}
                         <Link to="/account/shortlist"><Heart /> Shortlist</Link>
                         <Link to="/account/settings"><Settings /> Account Settings</Link>
                       </>
@@ -154,6 +166,7 @@ export default function Navbar() {
                   <>
                     <NavLink to="/account/enquiries">My Enquiries</NavLink>
                     <NavLink to="/account/visits">My Site Visits</NavLink>
+                    {hasApplied && <NavLink to="/account/job-updates">Job Updates</NavLink>}
                     <NavLink to="/account/shortlist">Shortlist</NavLink>
                     <NavLink to="/account/settings">Account Settings</NavLink>
                   </>

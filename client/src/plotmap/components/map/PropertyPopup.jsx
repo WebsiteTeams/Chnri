@@ -34,31 +34,49 @@ export default function PropertyPopup({ property, anchor, touch, onViewDetails, 
   // A flat's mapping carries its own floor name, so the card can say which floor it is on.
   const details = [property.floorName, property.bhk, formatArea(property.area, property.areaUnit), property.dimensions, property.facing && `${property.facing} Facing`].filter(Boolean);
 
+  const hasPrice = showPrice && property.price != null && property.price !== '';
   return createPortal(
     <div
       ref={ref}
       role="tooltip"
-      className={`pm-root fixed z-[110] w-60 rounded-xl border border-slate-200 bg-white p-4 shadow-xl ${touch ? '' : 'pointer-events-none'}`}
+      className={`pm-root fixed z-[110] w-64 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl ring-1 ring-black/5 ${touch ? '' : 'pointer-events-none'}`}
       style={{ left: position.left, top: position.top }}
     >
-      <h4 className="text-base font-bold text-slate-900">{propertyTitle(property)}</h4>
-      {property.name && <p className="text-sm text-slate-500">{property.name}</p>}
-      <div className="mt-1 space-y-0.5 text-sm text-slate-600">
-        {details.map((line) => (
-          <p key={line}>{line}</p>
+      <div className="h-1 bg-gradient-to-r from-pm-500 to-pm-700" />
+      <div className="p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h4 className="truncate text-base font-bold leading-tight text-slate-900">{propertyTitle(property)}</h4>
+            {property.name && <p className="mt-0.5 truncate text-xs text-slate-500">{property.name}</p>}
+          </div>
+          {showStatus && <div className="shrink-0"><StatusBadge status={property.status} /></div>}
+        </div>
+
+        {details.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {details.map((line) => (
+              <span key={line} className="rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">{line}</span>
+            ))}
+          </div>
+        )}
+
+        {hasPrice && (
+          <div className="mt-3 flex items-baseline justify-between border-t border-slate-100 pt-3">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Price</span>
+            <span className="text-lg font-extrabold text-slate-900">{formatPrice(property.price, property.priceType, { short: true })}</span>
+          </div>
+        )}
+
+        {showDetails && (touch ? (
+          <button type="button" className="pm-btn-primary mt-3 w-full" onClick={onViewDetails}>
+            View details <ArrowRight size={14} />
+          </button>
+        ) : (
+          <p className="mt-3 flex items-center gap-1 text-xs font-semibold text-pm-600">
+            Click for details <ArrowRight size={12} />
+          </p>
         ))}
       </div>
-      {showPrice && <p className="mt-2 text-base font-bold text-slate-900">{formatPrice(property.price, property.priceType, { short: true })}</p>}
-      {showStatus && (
-        <div className="mt-2">
-          <StatusBadge status={property.status} />
-        </div>
-      )}
-      {showDetails && (touch ? (
-        <button type="button" className="pm-btn-primary mt-3 w-full" onClick={onViewDetails}>
-          View details <ArrowRight size={14} />
-        </button>
-      ) : <p className="mt-2 text-xs font-medium text-pm-600">Click for details</p>)}
     </div>,
     portal || doc.body
   );

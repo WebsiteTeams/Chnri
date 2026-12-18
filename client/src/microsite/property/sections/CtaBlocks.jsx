@@ -31,9 +31,9 @@ function CtaShell({ id, data, settings, icon: Icon, defaultHeading, defaultBody,
             <Icon style={{ width: 26, height: 26 }} />
           </motion.span>
         </StaggerItem>
-        <StaggerItem as="h2" className="ms-h2" style={{ fontSize: 'clamp(1.8rem, 1.2rem + 2.4vw, 3rem)' }}>{data.heading || defaultHeading}</StaggerItem>
+        <StaggerItem as="h2" className="ms-h2" style={{ fontSize: 'calc(clamp(1.8rem, 1.2rem + 2.4vw, 3rem) * var(--ms-fs,1))' }}>{data.heading || defaultHeading}</StaggerItem>
         {(data.description || defaultBody) && (
-          <StaggerItem as="p" className="max-w-xl text-[16.5px] leading-relaxed" style={{ opacity: 0.82 }}>{data.description || defaultBody}</StaggerItem>
+          <StaggerItem as="p" className="max-w-xl text-[length:calc(16.5px*var(--ms-fs,1))] leading-relaxed" style={{ opacity: 0.82 }}>{data.description || defaultBody}</StaggerItem>
         )}
         <StaggerItem className="mt-2">{children}</StaggerItem>
       </Stagger>

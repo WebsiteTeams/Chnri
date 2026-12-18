@@ -19,7 +19,7 @@ const { primaryClientOrigin } = require('../config/origins');
 const { hiddenOwnerIds } = require('./serviceProvider');
 
 const MAX_URLS = 45000; // the protocol allows 50,000 per file
-const STATIC_PAGES = ['/', '/properties', '/projects', '/agents', '/builders', '/services', '/bank-auction-properties', '/about', '/contact'];
+const STATIC_PAGES = ['/', '/properties', '/projects', '/agents', '/builders', '/services', '/bank-auction-properties', '/jobs', '/about', '/contact'];
 const PURPOSES = ['sale', 'rent'];
 
 /** Paths search engines must not crawl (also used to explain robots.txt). */
@@ -35,7 +35,8 @@ const seg = (s) => encodeURIComponent(String(s));
 async function collect() {
   const hidden = await hiddenOwnerIds();
   const live = { status: 'active', user: { $nin: hidden } };
-  const [properties, projects, services, people, microsites, auctions, cities] = await Promise.all([
+  const jobs = require('./jobs'); const JobRequirement = require('../models/JobRequirement');
+  const [properties, projects, services, people, microsites, auctions, cities, openJobs] = await Promise.all([
     Property.find(live).select('slug updatedAt').sort({ updatedAt: -1 }).limit(MAX_URLS).lean(),
     Project.find({ verificationStatus: 'verified' }).select('slug updatedAt').sort({ updatedAt: -1 }).limit(5000).lean(),
     ServiceOffering.find(live).select('slug updatedAt').sort({ updatedAt: -1 }).limit(5000).lean(),
@@ -43,6 +44,7 @@ async function collect() {
     Microsite.find({ status: 'published' }).select('slug property project updatedAt').limit(5000).lean(),
     BankAuctionProperty.find({ verificationStatus: 'APPROVED', publicationStatus: 'PUBLISHED', auctionStatus: { $in: ['UPCOMING', 'LIVE', 'COMPLETED'] } }).select('slug updatedAt').limit(5000).lean(),
     Property.distinct('city', live),
+    jobs.publicFilter().then((f) => JobRequirement.find(f).select('slug updatedAt').sort({ publishedAt: -1 }).limit(5000).lean()),
   ]);
 
   // a microsite is listed only while the listing or project behind it is public
@@ -55,7 +57,7 @@ async function collect() {
   const okP = new Set(okProperties.map(String)); const okJ = new Set(okProjects.map(String));
   const sites = microsites.filter((m) => (m.property ? okP.has(String(m.property)) : m.project ? okJ.has(String(m.project)) : false));
 
-  return { properties, projects, services, people, sites, auctions, cities: cities.filter(Boolean).sort() };
+  return { properties, projects, services, people, sites, auctions, openJobs, cities: cities.filter(Boolean).sort() };
 }
 
 /** [{ loc, lastmod? }], no duplicates, https addresses only when the site address is https. */
@@ -75,6 +77,7 @@ async function entries() {
   d.people.forEach((r) => add(`/profile/${r._id}`, r.updatedAt));
   d.sites.forEach((r) => add(`/site/${seg(r.slug)}`, r.updatedAt));
   d.auctions.forEach((r) => add(`/bank-auction-properties/${seg(r.slug)}`, r.updatedAt));
+  d.openJobs.forEach((r) => add(`/jobs/${seg(r.slug)}`, r.updatedAt));
   return [...out.values()].slice(0, MAX_URLS);
 }
 

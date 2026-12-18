@@ -12,8 +12,9 @@ const planSchema = new Schema({
   description: { type: String, trim: true, maxlength: 500 },
   active: { type: Boolean, default: true },
   // what the plan includes: new entitlements are new keys here, not new systems
-  features: { bankAuctionListings: { type: Boolean, default: false } },
+  features: { bankAuctionListings: { type: Boolean, default: false }, videoStudio: { type: Boolean, default: false } },
   bankAuctionQuota: { type: Number, min: 0, default: 0 }, // listings per subscription period
+  videoQuota: { type: Number, min: 0, default: 0 }, // Video Studio videos per subscription period
   periodDays: { type: Number, min: 1, max: 3650, default: 365 },
   price: { type: Number, min: 0 }, // shown to people; nothing charges it
   createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
@@ -26,7 +27,9 @@ const subscriptionSchema = new Schema({
   startsAt: { type: Date, default: Date.now },
   endsAt: { type: Date, required: true },
   // copied from the plan when granted, so changing a plan never changes what someone already holds
-  features: { bankAuctionListings: { type: Boolean, default: false } },
+  features: { bankAuctionListings: { type: Boolean, default: false }, videoStudio: { type: Boolean, default: false } },
+  videoQuota: { type: Number, min: 0, default: 0 },
+  videoUsed: { type: Number, min: 0, default: 0 },
   bankAuctionQuota: { type: Number, min: 0, default: 0 },
   bankAuctionUsed: { type: Number, min: 0, default: 0 }, // reserved or consumed listings
   grantedBy: { type: Schema.Types.ObjectId, ref: 'User' },

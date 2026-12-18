@@ -17,7 +17,7 @@ process.env.MONGODB_DB = DB_NAME;
 process.env.JWT_SECRET = crypto.randomBytes(48).toString('hex');
 process.env.CLIENT_URL = 'http://localhost:5173';
 // The abuse limits are far above what any test sends; the rate-limit tests lower them on purpose.
-for (const name of ['LEAD_IP', 'LEAD_PHONE', 'CONTACT', 'PROFILE', 'REGISTER', 'PASSWORD', 'RECOVERY_IP', 'RECOVERY_ID', 'RESET']) process.env[`RL_${name}_MAX`] = '100000';
+for (const name of ['LEAD_IP', 'LEAD_PHONE', 'CONTACT', 'PROFILE', 'REGISTER', 'PASSWORD', 'RECOVERY_IP', 'RECOVERY_ID', 'RESET', 'JOB_APPLY_IP', 'JOB_APPLY_MOBILE', 'JOB_POST', 'JOB_REPORT']) process.env[`RL_${name}_MAX`] = '100000';
 process.env.UPLOAD_MAX_FILES_PER_HOUR = '3';
 process.env.DOCUMENT_ENCRYPTION_KEY = crypto.randomBytes(32).toString('hex');
 delete process.env.TEMP_PASSWORD_HOURS;

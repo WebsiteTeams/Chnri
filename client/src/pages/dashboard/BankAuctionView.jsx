@@ -4,7 +4,7 @@ import api, { errMsg } from '../../api/client.js';
 import { LoadError, Notice, PageLoader } from '../../components/ui.jsx';
 import { AUCTION_STATUS, DOC_KINDS, PUBLICATION_STATUS, VERIFICATION_STATUS, dateTime } from '../../utils/bankAuction.js';
 import { money } from '../../utils/format.js';
-import { Document, Edit } from '../../components/Icons.jsx';
+import { Document, Edit, Play } from '../../components/Icons.jsx';
 
 const ACTIONS = {
   DRAFT_CREATED: 'Draft started', SUBMITTED: 'Submitted for verification', RESUBMITTED: 'Resubmitted after corrections', REVIEW_STARTED: 'Review started',
@@ -42,6 +42,7 @@ export default function BankAuctionView() {
         </div>
         <div className="row wrap" style={{ gap: 8 }}>
           {editable && <Link to={`/dashboard/bank-auction/${l.id}/edit`} className="btn btn-primary"><Edit /> {draft ? 'Continue' : l.verificationStatus === 'CORRECTION_REQUIRED' ? 'Edit and resubmit' : 'Edit'}</Link>}
+          <Link to={`/dashboard/video-studio/new?kind=bankAuction&id=${l.id}`} className="btn btn-outline"><Play /> Create Promotional Video</Link>
           {l.publicationStatus === 'PUBLISHED' && l.slug && <Link to={`/bank-auction-properties/${l.slug}`} className="btn btn-outline">View live page</Link>}
         </div>
       </div>

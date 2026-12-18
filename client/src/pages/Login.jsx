@@ -13,7 +13,7 @@ const SHOW_DEMO = import.meta.env.VITE_HIDE_DEMO_LOGINS !== 'true';
 
 // every demo account of the local seed; `tab` is the login tab it belongs to (admin signs in through the staff form)
 const DEMO_ACCOUNTS = [
-  { label: 'Buyer', email: 'buyer@demo.com', tab: 'buyer' },
+  { label: 'User', email: 'buyer@demo.com', tab: 'buyer' },
   { label: 'Owner', email: 'owner@demo.com', tab: 'owner' },
   { label: 'Agent', email: 'agent@demo.com', tab: 'agent' },
   { label: 'Builder', email: 'builder@demo.com', tab: 'builder' },
@@ -198,8 +198,8 @@ export default function Login() {
 
               <div className="demo-box">
                 <b>Demo accounts</b>
-                <p className="tiny muted">Password for all: <code>Test@123</code>. Click one to fill the form.</p>
-                {DEMO_ACCOUNTS.map((a) => {
+                <p className="tiny muted">Password for all: <code>Test@123</code>. Click to fill the form.</p>
+                {DEMO_ACCOUNTS.filter((a) => a.tab === role).map((a) => {
                   const on = form.email === a.email;
                   return (
                     <div className="demo-row" key={a.email}>

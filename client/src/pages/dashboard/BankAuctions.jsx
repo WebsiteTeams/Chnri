@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { Empty, LoadError, Modal, Notice, Pagination, PageLoader } from '../../components/ui.jsx';
 import { AUCTION_STATUS, PUBLICATION_STATUS, VERIFICATION_STATUS, dayOnly } from '../../utils/bankAuction.js';
 import { money } from '../../utils/format.js';
-import { Building, Plus, Edit, Eye, Trash } from '../../components/Icons.jsx';
+import { Building, Plus, Edit, Eye, Trash, Upload } from '../../components/Icons.jsx';
 
 const TABS = [['', 'All'], ['draft', 'Drafts'], ['pending', 'Pending verification'], ['under_review', 'Under review'], ['correction', 'Correction required'], ['approved', 'Approved'], ['published', 'Published'], ['rejected', 'Rejected'], ['completed', 'Completed'], ['expired', 'Expired']];
 
@@ -43,7 +43,10 @@ export default function BankAuctions() {
           <h2>Bank auction listings</h2>
           <p className="muted small mt-1">{data.counts.all} listing{data.counts.all === 1 ? '' : 's'}</p>
         </div>
-        <Link to="/dashboard/bank-auction/new" className="btn btn-primary"><Plus /> Submit a new auction property</Link>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <Link to="/dashboard/bank-auction-imports/new" className="btn btn-outline"><Upload /> Bulk Import</Link>
+          <Link to="/dashboard/bank-auction/new" className="btn btn-primary"><Plus /> Submit a new auction property</Link>
+        </div>
       </div>
 
       {entitlement && (entitlement.eligible

@@ -23,6 +23,10 @@ const DEFAULTS = {
   RECOVERY_IP: [5, 15],    // "forgot password" requests per address
   RECOVERY_ID: [3, 60],    // …and per account, so nobody can be mail-bombed from many addresses
   RESET: [10, 15],         // reset-link checks and uses per address
+  JOB_APPLY_IP: [10, 60],  // job applications per address
+  JOB_APPLY_MOBILE: [4, 60], // …and per mobile number, so one person cannot be spammed with applications or spam one employer
+  JOB_POST: [20, 60],      // new / edited requirements per account
+  JOB_REPORT: [10, 60],    // reports of a requirement, per address
 };
 
 function setting(name, which) {
@@ -76,4 +80,14 @@ const recovery = [
 ];
 const resetAttempt = limiter('RESET', { message: 'Too many attempts. Please try again later.' });
 
-module.exports = { leadSubmission, contactReveal, publicProfile, registration, passwordChange, recovery, resetAttempt, DEFAULTS };
+const mobileKey = (req) => {
+  const digits = String(req.body?.mobile || '').replace(/\D/g, '').slice(-10);
+  return digits.length === 10 ? `mobile:${digits}` : null;
+};
+const accountKey = (req) => (req.user ? `user:${req.user._id}` : null);
+const jobApplyByIp = limiter('JOB_APPLY_IP', { message: 'You have sent a lot of applications. Please wait a little before applying again.' });
+const jobApplyByMobile = limiter('JOB_APPLY_MOBILE', { key: mobileKey, message: 'We already have several applications from this number. Please wait before applying again.' });
+const jobPosting = limiter('JOB_POST', { key: accountKey, message: 'You have posted or edited a lot of requirements. Please try again later.' });
+const jobReporting = limiter('JOB_REPORT', { message: 'Too many reports from this address. Please try again later.' });
+
+module.exports = { jobApplyByIp, jobApplyByMobile, jobPosting, jobReporting, leadSubmission, contactReveal, publicProfile, registration, passwordChange, recovery, resetAttempt, DEFAULTS };

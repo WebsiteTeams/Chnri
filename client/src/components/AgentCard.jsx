@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ROLE_LABEL } from '../utils/format.js';
 import { Shield, MapPin } from './Icons.jsx';
 import { Avatar } from './ui.jsx';
+import FairaBadge from './faira/FairaBadge.jsx';
 
 export default function AgentCard({ user: u }) {
   return (
@@ -16,6 +17,8 @@ export default function AgentCard({ user: u }) {
           <span className="badge badge-green"><Shield style={{ width: 12, height: 12 }} /> Verified</span>
         )}
       </div>
+
+      {u.faira_member && <div style={{ marginTop: 8, display: 'flex', justifyContent: 'center' }}><FairaBadge member={u.faira_member} compact /></div>}
 
       {u.city && (
         <div className="row small muted" style={{ gap: 5, marginTop: 9, justifyContent: 'center' }}>

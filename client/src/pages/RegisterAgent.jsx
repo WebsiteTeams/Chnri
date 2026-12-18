@@ -4,13 +4,14 @@ import api, { errMsg, errFields } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { Field, Notice, PageLoader } from '../components/ui.jsx';
+import FairaRegisterCard from '../components/faira/FairaRegisterCard.jsx';
 import { CITIES } from '../utils/format.js';
 import {
   User, Mail, Lock, Phone, Eye, EyeOff, Check, ArrowRight, ChevronLeft,
   Shield, Info, Upload, Document,
 } from '../components/Icons.jsx';
 
-const STEPS = ['Personal', 'Contact', 'Agent Details', 'KYC', 'RERA', 'Business', 'Review'];
+const STEPS = ['Personal', 'Contact', 'Agent Details', 'KYC', 'RERA', 'Business', 'FAIRA & Review'];
 
 const PROPERTY_TYPES = [
   { key: 'residential', label: 'Residential' },
@@ -46,6 +47,7 @@ export default function RegisterAgent() {
   const [rera, setRera] = useState({ rera_number: '', rera_registered_name: '', rera_authority: '', rera_expiry_date: '' });
   const [business, setBusiness] = useState({ business_reg_no: '', authorized_rep_name: '' });
   const [documents, setDocuments] = useState([]);
+  const [faira, setFaira] = useState(null);
 
   const isPro = details.agent_type !== 'individual';
   const visibleSteps = isPro ? STEPS : STEPS.filter((s) => s !== 'Business');
@@ -220,10 +222,10 @@ export default function RegisterAgent() {
             <Field label="Preferred language">
               <input className="input" value={personal.preferred_language} onChange={setP('preferred_language')} placeholder="e.g. Tamil, English" />
             </Field>
-            <Field label="Password" required error={errors.password} hint="At least 12 characters; avoid common passwords">
+            <Field label="Password" required error={errors.password} hint="At least 8 characters with upper-case, lower-case, a number and a special character">
               <div className="input-icon"><Lock />
                 <input className="input" type={show ? 'text' : 'password'} value={personal.password}
-                       onChange={setP('password')} minLength={12} required style={{ paddingRight: 42 }} />
+                       onChange={setP('password')} minLength={8} required style={{ paddingRight: 42 }} />
                 <button type="button" onClick={() => setShow((s) => !s)} aria-label="Toggle password"
                         style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)' }}>
                   {show ? <EyeOff style={{ width: 17, height: 17 }} /> : <Eye style={{ width: 17, height: 17 }} />}
@@ -419,12 +421,14 @@ export default function RegisterAgent() {
             <div className="spec-row"><span>RERA certificate</span><b>{docFor('rera_certificate') ? TRACK_LABEL.submitted : '—'}</b></div>
             {isPro && <div className="spec-row"><span>Business document</span><b>{docFor('business_doc') ? TRACK_LABEL.submitted : '—'}</b></div>}
           </div>
+          <div className="mt-3"><FairaRegisterCard onChange={setFaira} /></div>
           <div className="row-between mt-3">
             <button type="button" className="btn btn-outline" onClick={() => setStep(isPro ? 5 : 4)}><ChevronLeft /> Back</button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={finalSubmit} disabled={busy}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={finalSubmit} disabled={busy || faira?.is_member == null}>
               {busy ? <><span className="spinner" /> Submitting…</> : <>Submit for review <ArrowRight /></>}
             </button>
           </div>
+          {faira?.is_member == null && <p className="tiny muted mt-2" style={{ textAlign: 'right' }}>Answer the FAIRA question above (and save it) to submit.</p>}
         </section>
       )}
 

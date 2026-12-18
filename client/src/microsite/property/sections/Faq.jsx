@@ -23,7 +23,7 @@ export default function Faq({ anchorId = 'ms-faq', data = {}, settings = {} }) {
                 type="button"
                 onClick={() => setOpen(on ? -1 : i)}
                 aria-expanded={on} aria-controls={`${anchorId}-a${i}`} id={`${anchorId}-q${i}`}
-                className="ms-focus flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15.5px] font-semibold"
+                className="ms-focus flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[length:calc(15.5px*var(--ms-fs,1))] font-semibold"
                 style={{ background: 'none', border: 0, color: 'inherit' }}
               >
                 {f.question}
@@ -38,7 +38,7 @@ export default function Faq({ anchorId = 'ms-faq', data = {}, settings = {} }) {
                     initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.35, ease: EASE }} style={{ overflow: 'hidden' }}
                   >
-                    <p className="ms-muted px-5 pb-5 text-[15px] leading-relaxed">{f.answer}</p>
+                    <div className="px-5 pb-5"><p className="ms-muted text-[length:calc(15px*var(--ms-fs,1))] leading-relaxed">{f.answer}</p></div>
                   </motion.div>
                 )}
               </AnimatePresence>

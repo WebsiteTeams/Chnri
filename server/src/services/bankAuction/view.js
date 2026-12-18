@@ -83,6 +83,11 @@ function adminView(l, docs = [], extra = {}) {
     ...ownerView(l, docs),
     submittedBy: l.submittedBy && typeof l.submittedBy === 'object' ? { id: id(l.submittedBy._id), name: l.submittedBy.name, email: l.submittedBy.email, phone: l.submittedBy.phone, role: l.submittedBy.role } : { id: id(l.submittedBy) },
     checklist: l.checklist || null, duplicateAllowed: !!l.duplicateAllowed, dedupeKey: l.dedupeKey || null, views: l.views || 0,
+    imported: l.importMeta?.batch ? {
+      batchId: id(l.importMeta.batch), reference: l.importMeta.reference || null, row: l.importMeta.row ?? null,
+      documentUrls: l.importMeta.documentUrls || [], imageFiles: l.importMeta.imageFiles || [], imageFilesDone: l.importMeta.imageFilesDone || [], notes: l.importMeta.notes || null, inspectionTime: l.importMeta.inspectionTime || null,
+      contactPerson: l.importMeta.contactPerson || null, contactNumber: l.importMeta.contactNumber || null, contactEmail: l.importMeta.contactEmail || null,
+    } : null,
     auctionStatusLocked: !!l.auctionStatusLocked, quota: l.quota || null, approvedVersion: l.approvedVersion || 0, reviewedBy: id(l.reviewedBy),
     ...extra,
   };
@@ -93,6 +98,7 @@ function summaryView(l) {
   const p = l.property || {};
   return {
     id: id(l._id), slug: l.slug, title: p.title || 'Untitled listing', bankName: l.bank?.name || null, city: p.city || null, state: p.state || null,
+    imported: !!l.importMeta?.batch, importReference: l.importMeta?.reference || null,
     submitterType: l.submitter?.type || null, referenceNumber: l.auction?.referenceNumber || null, auctionDate: l.auction?.startDate || null,
     reservePrice: l.financial?.reservePrice ?? null, coverImage: p.images?.[0] || null,
     verificationStatus: l.verificationStatus, publicationStatus: l.publicationStatus, auctionStatus: l.auctionStatus,

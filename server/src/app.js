@@ -100,16 +100,23 @@ app.use('/api/microsites', require('./routes/microsite.routes'));
 app.use('/api/plot-maps', require('./routes/plotmap.routes'));
 app.use('/api/projects', require('./routes/project.routes'));
 app.use('/api/services', require('./routes/service.routes'));
+app.use('/api/jobs', require('./routes/jobs.routes'));
 app.use('/api/leads', require('./routes/lead.routes'));
 app.use('/api/users', require('./routes/user.routes'));
 app.use('/api/agent', require('./routes/agent.routes'));
 app.use('/api/builder', require('./routes/builder.routes'));
+app.use('/api/faira', require('./routes/faira.routes'));
 app.use('/api/service-provider', require('./routes/service-provider.routes'));
 app.use('/api/admin/properties', require('./routes/admin-properties.routes'));
+app.use('/api/admin/jobs', require('./routes/admin-jobs.routes'));
+app.use('/api/admin/faira', require('./routes/admin-faira.routes'));
+app.use('/api/admin/video-studio', require('./routes/admin-video-studio.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/stats', require('./routes/stats.routes'));
 app.use('/api/home', require('./routes/home.routes'));
 app.use('/api/seo', require('./routes/seo.routes'));
+app.use('/api/bank-auction-imports', require('./routes/bank-auction-import.routes'));
+app.use('/api/video-studio', require('./routes/video-studio.routes'));
 app.use('/api/bank-auctions', require('./routes/bank-auction.routes'));
 app.use('/api/public/bank-auctions', require('./routes/public-bank-auction.routes'));
 app.use('/api/bots', require('./routes/bot.routes'));
@@ -125,6 +132,8 @@ app.use((err, _req, res, _next) => {
     for (const issue of err.issues) fields[issue.path.join('.')] = issue.message;
     return res.status(422).json({ message: err.issues[0]?.message || 'Please check the form', fields });
   }
+  // a rule that looks at several fields at once names the field it is about (services/jobs.js)
+  if (err instanceof HttpError && err.fields) return res.status(err.status).json({ message: err.message, fields: err.fields });
   // A malformed id in a URL or body ("/leads/abc") is the caller's mistake, not ours.
   if (err.name === 'CastError') return res.status(404).json({ message: 'Not found' });
   if (err.name === 'MulterError') {

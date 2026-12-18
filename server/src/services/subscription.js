@@ -97,7 +97,8 @@ async function grantPlan({ userId, plan, grantedBy, endsAt, note }) {
   return UserSubscription.create({
     user: userId, plan: plan._id, status: 'ACTIVE', startsAt: now,
     endsAt: endsAt || new Date(now.getTime() + plan.periodDays * 86400000),
-    features: { bankAuctionListings: !!plan.features?.bankAuctionListings },
+    features: { bankAuctionListings: !!plan.features?.bankAuctionListings, videoStudio: !!plan.features?.videoStudio },
+    videoQuota: plan.videoQuota || 0, videoUsed: 0,
     bankAuctionQuota: plan.bankAuctionQuota, bankAuctionUsed: 0, grantedBy, note,
   });
 }

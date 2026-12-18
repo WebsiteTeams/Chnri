@@ -13,7 +13,7 @@ const SHRINK_ABOVE = 1.5 * 1024 * 1024;
 const LONGEST_SIDE = 2400;
 
 /** A large JPEG or PNG redrawn smaller before upload; anything else unchanged. */
-async function compress(file) {
+export async function compress(file) {
   if (file.size <= SHRINK_ABOVE || !['image/jpeg', 'image/png'].includes(file.type)) return file;
   try {
     const bitmap = await createImageBitmap(file);

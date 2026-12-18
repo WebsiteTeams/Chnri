@@ -4,12 +4,13 @@ import api, { errMsg, errFields } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { Field, Notice, PageLoader } from '../components/ui.jsx';
+import FairaRegisterCard from '../components/faira/FairaRegisterCard.jsx';
 import { CITIES } from '../utils/format.js';
 import {
   User, Mail, Lock, Phone, Eye, EyeOff, ArrowRight, ChevronLeft, Info, Upload, Document,
 } from '../components/Icons.jsx';
 
-const STEPS = ['Personal', 'Contact', 'Entity Details', 'Documents', 'Review'];
+const STEPS = ['Personal', 'Contact', 'Entity Details', 'Documents', 'FAIRA & Review'];
 
 const ENTITY_TYPES = [
   ['individual', 'Individual'],
@@ -26,6 +27,7 @@ export default function RegisterBuilder() {
   const toast = useToast();
 
   const [step, setStep] = useState(0);
+  const [faira, setFaira] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [errors, setErrors] = useState({});
@@ -187,10 +189,10 @@ export default function RegisterBuilder() {
                 {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
-            <Field label="Password" required error={errors.password} hint="At least 12 characters; avoid common passwords">
+            <Field label="Password" required error={errors.password} hint="At least 8 characters with upper-case, lower-case, a number and a special character">
               <div className="input-icon"><Lock />
                 <input className="input" type={show ? 'text' : 'password'} value={personal.password}
-                       onChange={setP('password')} minLength={12} required style={{ paddingRight: 42 }} />
+                       onChange={setP('password')} minLength={8} required style={{ paddingRight: 42 }} />
                 <button type="button" onClick={() => setShow((s) => !s)} aria-label="Toggle password"
                         style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)' }}>
                   {show ? <EyeOff style={{ width: 17, height: 17 }} /> : <Eye style={{ width: 17, height: 17 }} />}
@@ -330,12 +332,14 @@ export default function RegisterBuilder() {
             <div className="spec-row"><span>PAN document</span><b>{docFor('pan') ? 'Uploaded' : '—'}</b></div>
             <div className="spec-row"><span>{entityDocLabel}</span><b>{docFor(entityDocType) ? 'Uploaded' : '—'}</b></div>
           </div>
+          <div className="mt-3"><FairaRegisterCard onChange={setFaira} /></div>
           <div className="row-between mt-3">
             <button type="button" className="btn btn-outline" onClick={() => setStep(3)}><ChevronLeft /> Back</button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={finalSubmit} disabled={busy}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={finalSubmit} disabled={busy || faira?.is_member == null}>
               {busy ? <><span className="spinner" /> Submitting…</> : <>Submit for review <ArrowRight /></>}
             </button>
           </div>
+          {faira?.is_member == null && <p className="tiny muted mt-2" style={{ textAlign: 'right' }}>Answer the FAIRA question above (and save it) to submit.</p>}
         </section>
       )}
 

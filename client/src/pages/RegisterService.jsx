@@ -226,10 +226,10 @@ export default function RegisterService() {
                 {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
-            <Field label="Password" required error={errors.password} hint="At least 12 characters; avoid common passwords">
+            <Field label="Password" required error={errors.password} hint="At least 8 characters with upper-case, lower-case, a number and a special character">
               <div className="input-icon"><Lock />
                 <input className="input" type={show ? 'text' : 'password'} value={personal.password}
-                       onChange={setP('password')} minLength={12} required style={{ paddingRight: 42 }} />
+                       onChange={setP('password')} minLength={8} required style={{ paddingRight: 42 }} />
                 <button type="button" onClick={() => setShow((s) => !s)} aria-label="Toggle password"
                         style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)' }}>
                   {show ? <EyeOff style={{ width: 17, height: 17 }} /> : <Eye style={{ width: 17, height: 17 }} />}

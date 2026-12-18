@@ -22,7 +22,7 @@ export default function Pricing({ anchorId = 'ms-pricing', property: p, data = {
         <motion.div
           variants={{ hidden: { opacity: 0, y: 30, scale: 0.92 }, show: { opacity: 1, y: 0, scale: 1, transition: { duration: 1.1, ease: EASE } } }}
           className="ms-display ms-accent font-bold"
-          style={{ fontSize: 'clamp(2.8rem, 1.2rem + 8vw, 7rem)', lineHeight: 1, letterSpacing: '-0.04em' }}
+          style={{ fontSize: 'calc(clamp(2.8rem, 1.2rem + 8vw, 7rem) * var(--ms-fs,1))', lineHeight: 1, letterSpacing: '-0.04em' }}
         >
           {price.main}
         </motion.div>

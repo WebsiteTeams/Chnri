@@ -6,6 +6,9 @@ import { AuthProvider } from './context/AuthContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 import './styles/globals.css';
 import './styles/bulk-import.css';
+import './styles/jobs.css';
+import './styles/faira.css';
+import './styles/video-studio.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

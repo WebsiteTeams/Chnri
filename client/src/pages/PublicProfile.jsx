@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { errMsg } from '../api/client.js';
 import PropertyCard from '../components/PropertyCard.jsx';
+import FairaBadge from '../components/faira/FairaBadge.jsx';
 import ProjectCard from '../components/ProjectCard.jsx';
 import ServiceCard from '../components/ServiceCard.jsx';
 import EnquiryForm from '../components/EnquiryForm.jsx';
@@ -56,6 +57,7 @@ export default function PublicProfile() {
                   <span className="badge badge-green"><Shield style={{ width: 12, height: 12 }} /> Verified</span>
                 )}
               </div>
+              {u.faira_member && <div className="mb-1"><FairaBadge member={u.faira_member} className="faira-badge-hero" /></div>}
               <h1>{u.company_name || u.name}</h1>
               {u.company_name && <p style={{ color: 'rgba(255,255,255,.8)' }}>{u.name}</p>}
               <div className="row mt-2" style={{ gap: 20, flexWrap: 'wrap', color: 'rgba(255,255,255,.75)' }}>

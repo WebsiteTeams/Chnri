@@ -69,7 +69,7 @@ export const TYPE_LABEL = {
 };
 
 export const ROLE_LABEL = {
-  owner: 'Owner', buyer: 'Buyer', agent: 'Agent', builder: 'Builder', service: 'Service Partner',
+  owner: 'Owner', buyer: 'User', agent: 'Agent', builder: 'Builder', service: 'Service Partner',
   admin: 'Admin', employee: 'Employee', telecaller: 'Telecaller',
 };
 
@@ -106,7 +106,7 @@ export const ACTIVITY_STATUS = {
   available: 'Available', 'on-call': 'On call', busy: 'Busy', 'on-break': 'On break', offline: 'Offline',
 };
 
-export const PORTAL_LABEL = { owner: 'Owner', buyer: 'Buyer', agent: 'Agent', builder: 'Builder', service: 'Service' };
+export const PORTAL_LABEL = { owner: 'Owner', buyer: 'User', agent: 'Agent', builder: 'Builder', service: 'Service' };
 
 /** What an employee is called by the user types they are in charge of. */
 export const ADMIN_TYPE = { owner: 'Owner Admin', agent: 'Agent Admin', builder: 'Builder Admin', service: 'Service Admin' };

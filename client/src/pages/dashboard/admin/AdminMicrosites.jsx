@@ -5,6 +5,7 @@ import { useToast } from '../../../context/ToastContext.jsx';
 import { Empty, LoadError, Modal, PageLoader } from '../../../components/ui.jsx';
 import { timeAgo, titleCase, PORTAL_LABEL } from '../../../utils/format.js';
 import { Layers, Eye, Trash, Shield } from '../../../components/Icons.jsx';
+import { TEMPLATE_BY_ID } from '../../../microsite/property/templates.js';
 
 const clientOrigin = window.location.origin;
 
@@ -81,7 +82,7 @@ export default function AdminMicrosites() {
         <select className="select" style={{ width: 160 }} aria-label="Status" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}>
           <option value="">Any status</option><option value="published">Published</option><option value="draft">Draft</option>
         </select>
-        <select className="select" style={{ width: 160 }} aria-label="Type" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
+        <select className="select" style={{ width: 240 }} aria-label="Type" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
           <option value="">Properties and projects</option><option value="property">Properties</option><option value="project">Projects</option>
         </select>
         <input className="input" style={{ width: 240 }} aria-label="Search" placeholder="Search title or address" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -105,7 +106,7 @@ export default function AdminMicrosites() {
                     <div className="tiny muted">{titleCase(m.entityType)} · /site/{m.slug}</div>
                   </td>
                   <td className="small">{m.createdByName}<div className="tiny muted">{titleCase(m.createdByRole || '')}</div></td>
-                  <td className="small muted">{m.templateId}</td>
+                  <td className="small muted">{TEMPLATE_BY_ID[m.templateId]?.label || titleCase(m.templateId)}</td>
                   <td>
                     <span className={`badge ${m.status === 'published' ? 'badge-green' : 'badge-outline'}`}>
                       {m.status === 'published' ? 'Published' : 'Draft'}

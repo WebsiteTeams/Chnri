@@ -101,10 +101,10 @@ export default function MicrositeNavbar({ property: p, navbar = {}, theme, overH
                className="h-9 w-9 shrink-0 object-cover" style={{ borderRadius: 'min(var(--ms-radius), 10px)' }}
                onError={(e) => { e.currentTarget.style.display = 'none'; }} />
         )}
-        <span className="ms-display truncate text-[15px]" style={{ color: titleColor }}>{p.title}</span>
+        <span className="ms-display truncate text-[length:calc(15px*var(--ms-fs,1))]" style={{ color: titleColor }}>{p.title}</span>
       </a>
 
-      <nav aria-label="Sections" className="hidden shrink-0 items-center gap-7 text-[13.5px] font-medium lg:flex">
+      <nav aria-label="Sections" className="hidden shrink-0 items-center gap-7 text-[length:calc(13.5px*var(--ms-fs,1))] font-medium lg:flex">
         {items.map((i) => (
           <a key={i.key} href={`#${i.key}`} className="ms-nav-link" aria-current={active === i.key ? 'true' : undefined} style={{ color: 'inherit' }}>
             {i.label}

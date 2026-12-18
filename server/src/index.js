@@ -17,6 +17,8 @@ async function start() {
   if (process.env.NODE_ENV !== 'test') require('./services/bankAuction/lifecycle').startScheduler();
   if (process.env.NODE_ENV !== 'test') require('./services/telecalling/assignment').startScheduler();
 
+  if (process.env.NODE_ENV !== 'test') require('./services/videoStudio/jobs').startScheduler();
+
   app.listen(PORT, () => {
     console.log(`\n  API ready  →  http://localhost:${PORT}/api`);
     console.log(`  Health     →  http://localhost:${PORT}/api/health\n`);

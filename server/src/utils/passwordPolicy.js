@@ -57,4 +57,21 @@ function passwordProblem(password, user = {}) {
   return null;
 }
 
-module.exports = { MIN_LENGTH, passwordProblem };
+/**
+ * Sign-up rule: at least 8 characters with an upper-case letter, a lower-case
+ * letter, a number and a special character. Nothing else (no common-word or
+ * personal-detail checks).
+ */
+const REGISTER_MIN_LENGTH = 8;
+function registrationPasswordProblem(password) {
+  if (typeof password !== 'string') return 'Enter a password';
+  if (password.length < REGISTER_MIN_LENGTH) return `Password must be at least ${REGISTER_MIN_LENGTH} characters`;
+  if (Buffer.byteLength(password, 'utf8') > MAX_BYTES) return 'That password is too long (72 bytes at most)';
+  if (!/[A-Z]/.test(password)) return 'Password needs an upper-case letter';
+  if (!/[a-z]/.test(password)) return 'Password needs a lower-case letter';
+  if (!/[0-9]/.test(password)) return 'Password needs a number';
+  if (!/[^A-Za-z0-9]/.test(password)) return 'Password needs a special character';
+  return null;
+}
+
+module.exports = { MIN_LENGTH, REGISTER_MIN_LENGTH, passwordProblem, registrationPasswordProblem };

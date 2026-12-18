@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api/client.js';
+import { useToast } from '../context/ToastContext.jsx';
 import { timeAgo } from '../utils/format.js';
 import { Bell, Sparkle, Trending, Home, Calendar, Star, Info } from './Icons.jsx';
+
+// module-level so a remount of the bell (route change, re-login) never repeats a toast
+const announcedIds = new Set();
 
 const KIND = {
   followup:      { icon: Sparkle,  cls: 'n-brand',  label: 'Follow-up' },
@@ -22,9 +26,22 @@ export default function NotificationBell() {
   const [items, setItems] = useState([]);
   const [unread, setUnread] = useState(0);
   const ref = useRef(null);
+  const toast = useToast();
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
+  // ids already shown as a toast in this page load, so each one pops up once
+  const announced = { current: announcedIds };
 
   const load = () => api.get('/bots/notifications')
-    .then((r) => { setItems(r.data.data); setUnread(r.data.unread); })
+    .then((r) => {
+      setItems(r.data.data); setUnread(r.data.unread);
+      // toast every unread notification not yet announced (on site open, and when a new one arrives)
+      const fresh = r.data.data.filter((n) => !n.read_at && !announced.current.has(n.id));
+      fresh.forEach((n) => announced.current.add(n.id));
+      if (!fresh.length || !toastRef.current) return;
+      if (fresh.length === 1) toastRef.current.info(fresh[0].body ? `${fresh[0].title}: ${fresh[0].body}` : fresh[0].title);
+      else toastRef.current.info(`You have ${fresh.length} new notifications`);
+    })
     .catch(() => {});
 
   useEffect(() => {

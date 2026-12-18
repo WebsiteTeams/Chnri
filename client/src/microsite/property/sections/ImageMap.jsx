@@ -109,7 +109,8 @@ export default function ImageMap({ anchorId = 'ms-image-map', property: p, data 
         className="mb-10 sm:mb-12"
       />
 
-      <div className={`grid grid-cols-1 items-start gap-6 ${hotspots.length ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}>
+      <div className={`grid grid-cols-1 items-start gap-6 ${hotspots.length ? 'lg:grid-cols-[minmax(0,1fr)_320px]' : ''}`}
+           style={{ maxWidth: { small: 640, medium: 860 }[settings.imageSize], marginInline: 'auto' }}>
         <Reveal delay={0.1}>
           <div className="ms-frame">
             <div className="relative" style={{ overflow: 'visible' }}>

@@ -96,3 +96,6 @@ export const FireSafety = (p) => <Ico {...p}><circle cx="12" cy="12" r="9" /><pa
 export const Wifi = (p) => <Ico {...p}><path d="M4 8.5a12 12 0 0 1 16 0" /><path d="M7 12a8 8 0 0 1 10 0" /><path d="M10 15.5a4 4 0 0 1 4 0" /><path d="M12 19h.01" /></Ico>;
 export const Run = (p) => <Ico {...p}><circle cx="14.3" cy="4.7" r="1.6" /><path d="M9 20.5 11 16l2-2-1-4 3 1 2 3.5 3 1" /><path d="M11.5 13.5 8 15.5l-1.7 4.5" /></Ico>;
 export const Dice = (p) => <Ico {...p}><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor" stroke="none" /><circle cx="15.5" cy="8.5" r="1.1" fill="currentColor" stroke="none" /><circle cx="8.5" cy="15.5" r="1.1" fill="currentColor" stroke="none" /><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none" /></Ico>;
+
+export const Pause = (p) => <Ico {...p}><rect x="6.5" y="5" width="3.8" height="14" rx="1" /><rect x="13.7" y="5" width="3.8" height="14" rx="1" /></Ico>;
+export const Download = (p) => <Ico {...p}><path d="M12 4v11.5" /><path d="m7.5 11.5 4.5 4.5 4.5-4.5" /><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" /></Ico>;

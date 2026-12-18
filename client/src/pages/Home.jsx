@@ -10,6 +10,7 @@ import AgentCard from '../components/AgentCard.jsx';
 import ServiceCard from '../components/ServiceCard.jsx';
 import { LoadError, SkeletonGrid } from '../components/ui.jsx';
 import Carousel from '../components/Carousel.jsx';
+import FairaMembersSection from '../components/faira/FairaMembersSection.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   Shield, Handshake, Key, Cube, ArrowRight, Check, Star, Award, Users, Building,
@@ -290,6 +291,8 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      <FairaMembersSection />
 
       {/* ---------------------------------------------------- services */}
       <section className="section section-tint">

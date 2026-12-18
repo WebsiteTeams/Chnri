@@ -25,8 +25,8 @@ export default function Amenities({ anchorId = 'ms-amenities', property: p, data
             <Card key={a} className="flex flex-col gap-4 p-4 sm:p-5">
               <span className="ms-icon"><Icon /></span>
               <div>
-                <div className="text-[15px] font-semibold leading-snug">{a}</div>
-                <div className="ms-muted mt-1 text-[12.5px] leading-relaxed">{meta.blurb}</div>
+                <div className="text-[length:calc(15px*var(--ms-fs,1))] font-semibold leading-snug">{a}</div>
+                <div className="ms-muted mt-1 text-[length:calc(12.5px*var(--ms-fs,1))] leading-relaxed">{meta.blurb}</div>
               </div>
             </Card>
           );

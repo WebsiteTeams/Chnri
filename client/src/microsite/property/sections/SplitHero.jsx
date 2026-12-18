@@ -32,7 +32,7 @@ export default function SplitHero({ anchorId = 'ms-hero', property: p, data = {}
         variants={stagger} initial="hidden" animate="show"
         className={`ms-tone-dark ms-invert relative flex flex-col justify-center gap-6 px-6 pb-16 pt-28 sm:px-10 lg:px-16 ${imageLeft ? 'lg:order-2' : ''}`}
       >
-        <motion.div variants={rise} className="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em]">
+        <motion.div variants={rise} className="flex flex-wrap items-center gap-2 text-[length:calc(11px*var(--ms-fs,1))] font-semibold uppercase tracking-[0.22em]">
           <span className="rounded-full px-3 py-1.5" style={{ background: 'var(--ms-secondary)', color: 'var(--ms-on-secondary)' }}>
             {PURPOSE_LABEL[p.purpose] || 'For Sale'}
           </span>
@@ -40,7 +40,7 @@ export default function SplitHero({ anchorId = 'ms-hero', property: p, data = {}
           {p.tour_url && <span className="ms-chip"><Cube style={{ width: 12, height: 12 }} /> 3D Tour</span>}
         </motion.div>
 
-        <h1 className="ms-display break-words font-semibold" style={{ fontSize: long ? 'clamp(2rem, 1.2rem + 3.4vw, 3.75rem)' : 'clamp(2.6rem, 1.3rem + 5vw, 5.5rem)', lineHeight: 1.02, letterSpacing: '-0.03em', textWrap: 'balance' }}>
+        <h1 className="ms-display break-words font-semibold" style={{ fontSize: long ? 'calc(clamp(2.25rem, 1.4rem + 3.6vw, 4.1rem) * var(--ms-fs,1))' : 'calc(clamp(2.6rem, 1.3rem + 5vw, 5.5rem) * var(--ms-fs,1))', lineHeight: 1.02, letterSpacing: '-0.03em', textWrap: 'balance' }}>
           <span className="block overflow-hidden pb-[0.14em]">
             <motion.span className="block" variants={{ hidden: { y: '105%' }, show: { y: 0, transition: { duration: 1.1, ease: EASE } } }}>{title}</motion.span>
           </span>
@@ -53,7 +53,7 @@ export default function SplitHero({ anchorId = 'ms-hero', property: p, data = {}
 
         <motion.div variants={rise} className="flex flex-wrap items-end gap-x-8 gap-y-5 pt-2">
           <div>
-            <div className="ms-muted text-[11px] font-semibold uppercase tracking-[0.2em]">{p.price_range ? 'Price range' : 'Price'}</div>
+            <div className="ms-muted text-[length:calc(11px*var(--ms-fs,1))] font-semibold uppercase tracking-[0.2em]">{p.price_range ? 'Price range' : 'Price'}</div>
             <div className="ms-display ms-accent mt-1 text-4xl font-bold tracking-tight sm:text-5xl">
               {price.main} <span className="ms-muted text-base font-medium">{price.suffix}</span>
             </div>

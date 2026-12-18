@@ -7,9 +7,9 @@ import { User, Search, Briefcase, Building, Wrench } from './Icons.jsx';
 export const ROLES = [
   {
     key: 'buyer',
-    label: 'Buyer',
+    label: 'User',
     icon: Search,
-    title: 'Property Buyer / Renter',
+    title: 'Property User / Renter',
     blurb: 'Browse verified listings, shortlist your favourites and enquire directly with owners, agents and builders — no middleman.',
     perks: ['Shortlist your favourites', 'Track every enquiry', 'Personalised recommendations'],
   },

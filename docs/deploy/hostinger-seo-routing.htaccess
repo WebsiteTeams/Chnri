@@ -23,7 +23,7 @@ RewriteRule ^ - [L]
 
 # 3. Addresses the app owns: serve the app. KEEP THIS LIST IN STEP WITH client/src/App.jsx
 #    (client/test/seo.test.js checks the same list for Vercel).
-RewriteRule ^(about|account|agents|bank-auction-properties|builders|contact|dashboard|embed|forgot-password|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)(/.*)?$ /index.html [L]
+RewriteRule ^(about|account|agents|bank-auction-properties|builders|contact|dashboard|embed|forgot-password|jobs|login|profile|project|projects|properties|property|property-microsite|register|rentals|reset-password|service|services|site|staff)(/.*)?$ /index.html [L]
 RewriteRule ^$ /index.html [L]
 
 # 4. Anything else is a real 404. Its page is the app (404.html), which shows the "not found" screen.

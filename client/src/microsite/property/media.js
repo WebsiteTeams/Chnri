@@ -80,3 +80,21 @@ export function normalizeHotspots(hotspots) {
 export function imageMapSource(p, data = {}) {
   return data.image || p?.floor_plan_url || propertyImages(p)[0] || '';
 }
+
+/** A gallery's photos: the ones the lister chose (that the listing still has),
+ *  in their order; without a choice, all of them. */
+export function galleryImages(p, data = {}) {
+  const all = p.images?.length ? p.images.map((i) => i.url) : (p.cover_image ? [p.cover_image] : []);
+  const chosen = (Array.isArray(data.images) ? data.images : []).filter((src) => all.includes(src));
+  return chosen.length ? chosen : all;
+}
+
+export const galleryCaption = (data, src) => (Array.isArray(data?.captions) ? data.captions.find((c) => c?.src === src)?.caption : '') || '';
+
+// the footer's links: [sectionData key, name]
+export const FOOTER_LINKS = [['websiteUrl', 'Website'], ['facebookUrl', 'Facebook'], ['instagramUrl', 'Instagram'], ['youtubeUrl', 'YouTube']];
+
+// a single picture's height limit; full width has none
+export const PICTURE_HEIGHT = { small: 280, medium: 480 };
+
+export const TILE_SCALE = { small: 0.65, large: 1.5 };

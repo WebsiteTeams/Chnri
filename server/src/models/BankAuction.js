@@ -81,6 +81,14 @@ const listingSchema = new Schema({
   dedupeKey: { type: String, index: true },
   duplicateAllowed: { type: Boolean, default: false }, // an administrator accepted a legitimate repeat
   quota: { subscription: ref('UserSubscription'), reservedAt: Date, refundedAt: Date },
+  // set only on a listing created by a bulk import: where it came from and what the file said beyond the schema
+  importMeta: {
+    batch: ref('BankAuctionImport'), reference: text(40), row: Number,
+    documentUrls: { type: [text(600)], default: undefined },
+    imageFiles: { type: [text(120)], default: undefined }, imageFilesDone: { type: [text(120)], default: undefined }, // picture files the sheet names, and which of them were uploaded
+    notes: text(1000), inspectionTime: text(5),
+    contactPerson: text(120), contactNumber: text(20), contactEmail: text(160),
+  },
   // what the public saw when it was last approved; kept for audit while a re-verification is pending
   approvedSnapshot: { type: Schema.Types.Mixed, select: false },
   approvedVersion: { type: Number, default: 0 },
@@ -93,6 +101,8 @@ listingSchema.index({ 'property.state': 1, 'property.district': 1, 'property.cit
 listingSchema.index({ 'auction.startAt': 1 });
 listingSchema.index({ 'financial.reservePrice': 1 });
 listingSchema.index({ 'auction.referenceNumber': 1 });
+// a row of an import makes at most one listing, however many times it is retried
+listingSchema.index({ 'importMeta.batch': 1, 'importMeta.row': 1 }, { unique: true, partialFilterExpression: { 'importMeta.batch': { $exists: true } } });
 
 const bankSchema = new Schema({
   name: text(160, { required: true }),

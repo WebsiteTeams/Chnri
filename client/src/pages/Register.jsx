@@ -75,7 +75,7 @@ export default function Register() {
               <span>{APPLICATION_BLURB[role]}</span>
             </div>
             <Link to={`/register/${role}`} className="btn btn-primary btn-block btn-lg">
-              {role === 'buyer' || role === 'owner' ? <>Continue as {role} <ArrowRight /></> : <>Start {role} application <ArrowRight /></>}
+              {role === 'buyer' || role === 'owner' ? <>Continue as {role === 'buyer' ? 'user' : role} <ArrowRight /></> : <>Start {role} application <ArrowRight /></>}
             </Link>
           </div>
 

@@ -44,6 +44,16 @@ const People = lazy(() => import('./pages/People.jsx'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile.jsx'));
 const Services = lazy(() => import('./pages/Services.jsx'));
 const ServiceDetail = lazy(() => import('./pages/ServiceDetail.jsx'));
+const Jobs = lazy(() => import('./pages/Jobs.jsx'));
+const JobDetail = lazy(() => import('./pages/JobDetail.jsx'));
+const MyJobs = lazy(() => import('./pages/dashboard/jobs/MyJobs.jsx'));
+const JobForm = lazy(() => import('./pages/dashboard/jobs/JobForm.jsx'));
+const JobApplications = lazy(() => import('./pages/dashboard/jobs/JobApplications.jsx'));
+const AdminJobs = lazy(() => import('./pages/dashboard/admin/AdminJobs.jsx'));
+const AdminFaira = lazy(() => import('./pages/dashboard/admin/AdminFaira.jsx'));
+const AdminFairaDetail = lazy(() => import('./pages/dashboard/admin/AdminFairaDetail.jsx'));
+const FairaMembership = lazy(() => import('./pages/dashboard/FairaMembership.jsx'));
+const JobUpdates = lazy(() => import('./pages/JobUpdates.jsx'));
 const About = lazy(() => import('./pages/About.jsx'));
 const Contact = lazy(() => import('./pages/Contact.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
@@ -94,8 +104,15 @@ const BankAuctionDetail = lazy(() => import('./auction-site/AuctionSite.jsx'));
 const MyBankAuctions = lazy(() => import('./pages/dashboard/BankAuctions.jsx'));
 const BankAuctionView = lazy(() => import('./pages/dashboard/BankAuctionView.jsx'));
 const BankAuctionForm = lazy(() => import('./pages/dashboard/BankAuctionForm.jsx'));
+const BankAuctionImport = lazy(() => import('./pages/dashboard/BankAuctionImport.jsx'));
+const VideoStudio = lazy(() => import('./pages/dashboard/video/VideoStudio.jsx'));
+const NewVideo = lazy(() => import('./pages/dashboard/video/NewVideo.jsx'));
+const VideoProject = lazy(() => import('./pages/dashboard/video/VideoProject.jsx'));
+const BankAuctionImports = lazy(() => import('./pages/dashboard/BankAuctionImports.jsx'));
+const AdminBankAuctionImports = lazy(() => import('./pages/dashboard/admin/AdminBankAuctionImports.jsx'));
 const AdminBankAuctions = lazy(() => import('./pages/dashboard/admin/AdminBankAuctions.jsx'));
 const AdminBankAuctionDetail = lazy(() => import('./pages/dashboard/admin/AdminBankAuctionDetail.jsx'));
+const AdminVideoStudio = lazy(() => import('./pages/dashboard/admin/AdminVideoStudio.jsx'));
 const AdminSubscriptions = lazy(() => import('./pages/dashboard/admin/AdminSubscriptions.jsx'));
 const AdminHomePage = lazy(() => import('./pages/dashboard/admin/AdminHomePage.jsx'));
 const AdminServices = lazy(() => import('./pages/dashboard/admin/AdminServices.jsx'));
@@ -180,6 +197,9 @@ export default function App() {
             <Route path="/services" element={<Services />} />
             <Route path="/service/:idOrSlug" element={<ServiceDetail />} />
 
+            <Route path="/jobs" element={<Jobs />} />
+            <Route path="/jobs/:slug" element={<JobDetail />} />
+
             <Route path="/about" element={<About />} />
             <Route path="/contact" element={<Contact />} />
 
@@ -187,13 +207,15 @@ export default function App() {
                 under the normal site chrome instead (see Navbar's account
                 dropdown, which points buyers here rather than /dashboard/*). */}
             <Route path="/account/shortlist" element={
-              <ProtectedRoute><div className="container section"><h1 className="sr-only">Buyer account</h1><Favorites /></div></ProtectedRoute>} />
+              <ProtectedRoute><div className="container section"><h1 className="sr-only">User account</h1><Favorites /></div></ProtectedRoute>} />
             <Route path="/account/settings" element={
-              <ProtectedRoute><div className="container section"><h1 className="sr-only">Buyer account</h1><Profile /></div></ProtectedRoute>} />
+              <ProtectedRoute><div className="container section"><h1 className="sr-only">User account</h1><Profile /></div></ProtectedRoute>} />
             <Route path="/account/visits" element={
-              <ProtectedRoute><div className="container section"><h1 className="sr-only">Buyer account</h1><Visits /></div></ProtectedRoute>} />
+              <ProtectedRoute><div className="container section"><h1 className="sr-only">User account</h1><Visits /></div></ProtectedRoute>} />
+            <Route path="/account/job-updates" element={
+              <ProtectedRoute roles={['buyer']} redirectTo="/"><h1 className="sr-only">User account</h1><JobUpdates /></ProtectedRoute>} />
             <Route path="/account/enquiries" element={
-              <ProtectedRoute><h1 className="sr-only">Buyer account</h1><MyEnquiries /></ProtectedRoute>} />
+              <ProtectedRoute><h1 className="sr-only">User account</h1><MyEnquiries /></ProtectedRoute>} />
 
             {/* The plot / flat mapping editor is a full-screen tool, so it sits
                 beside the dashboard shell rather than inside it. */}
@@ -236,6 +258,24 @@ export default function App() {
                 <ProtectedRoute roles={['service', 'admin']}><RequireApproved><ServiceForm /></RequireApproved></ProtectedRoute>} />
               <Route path="service/:id/edit" element={
                 <ProtectedRoute roles={['service', 'admin']}><RequireApproved><ServiceForm /></RequireApproved></ProtectedRoute>} />
+              <Route path="jobs" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><MyJobs /></ProtectedRoute>} />
+              <Route path="jobs/new" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><RequireApproved><JobForm /></RequireApproved></ProtectedRoute>} />
+              <Route path="jobs/applications" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><JobApplications /></ProtectedRoute>} />
+              <Route path="jobs/:id/edit" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><RequireApproved><JobForm /></RequireApproved></ProtectedRoute>} />
+              <Route path="jobs/:id/applications" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><JobApplications /></ProtectedRoute>} />
+              <Route path="admin/jobs" element={
+                <ProtectedRoute roles={['admin']}><AdminJobs /></ProtectedRoute>} />
+              <Route path="admin/faira" element={
+                <ProtectedRoute roles={['admin']}><AdminFaira /></ProtectedRoute>} />
+              <Route path="admin/faira/:userId" element={
+                <ProtectedRoute roles={['admin']}><AdminFairaDetail /></ProtectedRoute>} />
+              <Route path="faira" element={
+                <ProtectedRoute roles={['agent', 'builder']}><FairaMembership /></ProtectedRoute>} />
               <Route path="leads" element={<Leads />} />
               <Route path="visits" element={<Visits />} />
               <Route path="favorites" element={<Favorites />} />
@@ -289,10 +329,26 @@ export default function App() {
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><BankAuctionForm /></RequireApproved></ProtectedRoute>} />
               <Route path="bank-auction/:id/edit" element={
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><BankAuctionForm /></RequireApproved></ProtectedRoute>} />
+              <Route path="video-studio" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><VideoStudio /></ProtectedRoute>} />
+              <Route path="video-studio/new" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><NewVideo /></RequireApproved></ProtectedRoute>} />
+              <Route path="video-studio/:id" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><VideoProject /></RequireApproved></ProtectedRoute>} />
+              <Route path="bank-auction-imports" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><BankAuctionImports /></ProtectedRoute>} />
+              <Route path="bank-auction-imports/new" element={
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service']}><RequireApproved><BankAuctionImport /></RequireApproved></ProtectedRoute>} />
+              <Route path="admin/bank-auction-imports" element={
+                <ProtectedRoute roles={['admin']}><AdminBankAuctionImports /></ProtectedRoute>} />
+              <Route path="admin/bank-auction-imports/:id" element={
+                <ProtectedRoute roles={['admin']}><AdminBankAuctionImports /></ProtectedRoute>} />
               <Route path="admin/bank-auctions" element={
                 <ProtectedRoute roles={['admin']}><AdminBankAuctions /></ProtectedRoute>} />
               <Route path="admin/bank-auctions/:id" element={
                 <ProtectedRoute roles={['admin']}><AdminBankAuctionDetail /></ProtectedRoute>} />
+              <Route path="admin/video-studio" element={
+                <ProtectedRoute roles={['admin']}><AdminVideoStudio /></ProtectedRoute>} />
               <Route path="admin/subscriptions" element={
                 <ProtectedRoute roles={['admin']}><AdminSubscriptions /></ProtectedRoute>} />
               <Route path="admin/home-page" element={

@@ -37,6 +37,7 @@ export const ADMIN_LINKS: NavItem[] = [
   { label: 'Plans & Subscriptions', to: '/dashboard/admin/subscriptions' },
   { label: 'Employees', to: '/dashboard/admin/employees' },
   { label: 'Telecalling', to: '/dashboard/admin/telecalling' },
+  { label: 'Jobs', to: '/dashboard/admin/jobs' },
   { label: 'Manage Users', to: '/dashboard/admin/users' },
   { label: 'Manage Properties', to: '/dashboard/admin/properties' },
   { label: 'Agent Applications', to: '/dashboard/admin/agents' },
@@ -60,20 +61,25 @@ export const STAFF_LINKS: NavItem[] = [
   { label: 'Profile / Change Password', to: '/staff/profile' },
 ];
 
+// Jobs & Requirements: the three dashboard links for every role that can post a requirement
+const JOBS: NavItem[] = [
+  { label: 'My Requirements', to: '/dashboard/jobs' }, { label: 'Post a Requirement', to: '/dashboard/jobs/new' }, { label: 'Job Applications', to: '/dashboard/jobs/applications' },
+];
+
 export const SIDEBAR: Partial<Record<RoleKey, NavItem[]>> = {
-  owner: [OVERVIEW, ...PROPERTIES, BANK_AUCTIONS, ...TAIL, ACCOUNT, PUBLIC_PROFILE],
-  agent: [OVERVIEW, ...PROPERTIES, BANK_AUCTIONS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/agent/verification' }, PUBLIC_PROFILE],
-  builder: [OVERVIEW, ...PROPERTIES, ...PROJECTS, BANK_AUCTIONS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/builder/verification' }, PUBLIC_PROFILE],
+  owner: [OVERVIEW, ...PROPERTIES, ...JOBS, BANK_AUCTIONS, ...TAIL, ACCOUNT, PUBLIC_PROFILE],
+  agent: [OVERVIEW, ...PROPERTIES, ...JOBS, BANK_AUCTIONS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/agent/verification' }, PUBLIC_PROFILE],
+  builder: [OVERVIEW, ...PROPERTIES, ...PROJECTS, ...JOBS, BANK_AUCTIONS, ...TAIL, ACCOUNT, { label: 'Verification', to: '/dashboard/builder/verification' }, PUBLIC_PROFILE],
   service: [
     OVERVIEW, { label: 'Verification', to: '/dashboard/service/verification' },
     { label: 'My Services', to: '/dashboard/services' }, { label: 'Add New Service', to: '/dashboard/service/new' },
-    { label: 'Enquiries / Leads', to: '/dashboard/leads' }, BANK_AUCTIONS, TAIL[1], TAIL[2], TAIL[3],
+    { label: 'Enquiries / Leads', to: '/dashboard/leads' }, ...JOBS, BANK_AUCTIONS, TAIL[1], TAIL[2], TAIL[3],
     { label: 'Profile & Business', to: '/dashboard/profile' }, PUBLIC_PROFILE,
   ],
   admin: [
     OVERVIEW, ...PROPERTIES, ...PROJECTS,
     { label: 'My Services', to: '/dashboard/services' }, { label: 'Add Service', to: '/dashboard/service/new' },
-    ...TAIL, ACCOUNT, ...ADMIN_LINKS,
+    ...JOBS, ...TAIL, ACCOUNT, ...ADMIN_LINKS,
   ],
   employee: STAFF_LINKS,
 };
@@ -82,7 +88,7 @@ export const SIDEBAR: Partial<Record<RoleKey, NavItem[]>> = {
 export const PUBLIC_NAV = [
   { label: 'Buy', href: '/properties?purpose=sale' }, { label: 'Rent', href: '/properties?purpose=rent' },
   { label: 'New Projects', href: '/projects' }, { label: 'Bank Auction Properties', href: '/bank-auction-properties' }, { label: 'Agents', href: '/agents' },
-  { label: 'Builders', href: '/builders' }, { label: 'Services', href: '/services' },
+  { label: 'Builders', href: '/builders' }, { label: 'Services', href: '/services' }, { label: 'Jobs', href: '/jobs' },
 ];
 
 /** The rental management sidebar each rental role should see (client/src/rentals/RentalLayout.jsx). */

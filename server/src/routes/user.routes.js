@@ -5,6 +5,7 @@ const Property = require('../models/Property');
 const Project = require('../models/Project');
 const ServiceOffering = require('../models/ServiceOffering');
 const provider = require('../services/serviceProvider');
+const faira = require('../services/faira');
 const { asyncHandler, paginate, HttpError, toSnakeCase, escapeRegex } = require('../utils/helpers');
 
 // The public directory is for listers only. Admin, employee and buyer accounts
@@ -49,6 +50,7 @@ router.get('/', asyncHandler(async (req, res) => {
   ]);
 
   const userIds = items.map((u) => u._id);
+  const badges = await faira.badgesFor(userIds);
   const [propCounts, projectCounts] = await Promise.all([
     Property.aggregate([
       { $match: { user: { $in: userIds }, status: 'active' } },
@@ -65,6 +67,7 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json({
     data: items.map((u) => ({
       ...shapePublicUser(u),
+      faira_member: badges[String(u._id)] || null,
       property_count: propMap[String(u._id)] || 0,
       project_count: projMap[String(u._id)] || 0,
     })),
@@ -107,6 +110,7 @@ router.get('/:id', publicProfile, asyncHandler(async (req, res) => {
   res.json({
     data: {
       ...shapePublicUser(user),
+      faira_member: (await faira.badgesFor([user._id]))[String(user._id)] || null,
       properties: properties.map(shapePublicUser),
       projects: projects.map(shapePublicUser),
       services: services.map(shapePublicUser),

@@ -5,7 +5,7 @@ import api, { errMsg } from '../../../api/client.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { Empty, Modal, PageLoader } from '../../../components/ui.jsx';
 import { money, timeAgo, titleCase, PORTAL_LABEL } from '../../../utils/format.js';
-import { Home, Eye, Trash, Shield, Star } from '../../../components/Icons.jsx';
+import { Home, Eye, Trash, Shield, Star, Search } from '../../../components/Icons.jsx';
 
 import { propertyReview } from './verificationLabels.js';
 import { useStaffBase } from '../../../staff/staffBase.js';
@@ -35,6 +35,7 @@ export default function AdminProperties({ queue = false }) {
   const [rows, setRows] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState('');
 
   const load = () => {
     if (!portal) { setRows([]); return; }
@@ -92,6 +93,9 @@ export default function AdminProperties({ queue = false }) {
     } finally { setBusy(false); }
   }
 
+  const needle = q.trim().toLowerCase();
+  const shown = (rows || []).filter((p) => !needle || [p.title, p.locality, p.city, p.ownerName].some((v) => String(v || '').toLowerCase().includes(needle)));
+
   if (!portals.length) {
     return <Empty icon={Shield} title="No users assigned yet">You have no Owner, Agent or Builder users assigned.</Empty>;
   }
@@ -103,23 +107,30 @@ export default function AdminProperties({ queue = false }) {
         <p className="muted small mt-1">A new listing stays Under Verification and off the public site until it is approved here.</p>
       </div>
 
-      <div className="pills">
-        {QUEUES.filter(([key]) => !queue || !['approved', 'rejected'].includes(key)).map(([key, label]) => (
-          <button key={key || 'all'} className={`pill ${reviewQueue === key ? 'on' : ''}`} aria-pressed={reviewQueue === key} onClick={() => setReviewQueue(key)}>{queue && !key ? 'All waiting' : label}</button>
-        ))}
+      <div className="card ap-toolbar">
+        {portals.length > 1 && (
+          <div className="seg" role="tablist" aria-label="Listed by">
+            {portals.map((p) => (
+              <button key={p} role="tab" aria-selected={portal === p} className={portal === p ? 'on' : ''} onClick={() => setPortal(p)}>{PORTAL_LABEL[p]}</button>
+            ))}
+          </div>
+        )}
+        <label className="ap-select">
+          <span className="tiny muted">Stage</span>
+          <select className="select" value={reviewQueue} onChange={(e) => setReviewQueue(e.target.value)} aria-label="Verification stage">
+            {QUEUES.filter(([key]) => !queue || !['approved', 'rejected'].includes(key)).map(([key, label]) => (
+              <option key={key || 'all'} value={key}>{queue && !key ? 'All waiting' : label}</option>
+            ))}
+          </select>
+        </label>
+        <div className="input-icon ap-search">
+          <Search />
+          <input className="input" placeholder="Search title, location or lister" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search listings" />
+        </div>
+        {rows && <span className="tiny muted ap-count">{shown.length} of {rows.length} listing{rows.length === 1 ? '' : 's'}</span>}
       </div>
 
-      {portals.length > 1 && (
-        <div className="pills">
-          {portals.map((p) => (
-            <button key={p} className={`pill ${portal === p ? 'on' : ''}`} onClick={() => setPortal(p)}>
-              {PORTAL_LABEL[p]}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {rows === null ? <PageLoader label="Loading listings…" /> : rows.length === 0 ? (
+      {rows === null ? <PageLoader label="Loading listings…" /> : shown.length === 0 ? (
         <Empty icon={Home} title={queue ? 'Nothing waiting here' : 'No listings match this filter'} />
       ) : (
         <div className="card table-wrap">
@@ -128,7 +139,7 @@ export default function AdminProperties({ queue = false }) {
               <tr><th>Property</th><th>Owner</th><th>Price</th><th>Status</th><th>Flags</th><th>Posted</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              {rows.map((p) => (
+              {shown.map((p) => (
                 <tr key={p.id}>
                   <td>
                     <div className="tcell">
@@ -159,25 +170,25 @@ export default function AdminProperties({ queue = false }) {
                   </td>
                   <td>
                     <div className="row" style={{ gap: 5, flexWrap: 'wrap' }}>
-                      {p.isVerified && <span className="badge badge-green"><Shield style={{ width: 11, height: 11 }} /></span>}
-                      {p.isFeatured && <span className="badge badge-gold"><Star style={{ width: 11, height: 11 }} /></span>}
+                      {p.isVerified && <span className="badge badge-green"><Shield style={{ width: 11, height: 11 }} /> Verified</span>}
+                      {p.isFeatured && <span className="badge badge-gold"><Star style={{ width: 11, height: 11 }} /> Featured</span>}
+                      {!p.isVerified && !p.isFeatured && <span className="tiny muted">—</span>}
                     </div>
                   </td>
                   <td className="muted small nowrap">{timeAgo(p.createdAt)}</td>
                   <td>
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      <Link to={`/property/${p.slug || p.id}`} className="btn btn-xs btn-outline" title="View"><Eye /></Link>
+                    <div className="row ap-actions">
                       <Link to={`${base}/properties/${p.id}`} className="btn btn-xs btn-primary">Review</Link>
-                      {p.status !== 'rejected' && (
-                        <button className="btn btn-xs btn-danger" onClick={() => review(p, 'rejected')}>Reject</button>
-                      )}
-                      <button className="btn btn-xs btn-outline" onClick={() => toggleVerify(p)}>
-                        {p.isVerified ? 'Unverify' : 'Verify'}
-                      </button>
-                      <button className="btn btn-xs btn-outline" onClick={() => toggleFeature(p)}>
-                        {p.isFeatured ? 'Unfeature' : 'Feature'}
-                      </button>
-                      <button className="btn btn-xs btn-danger" title="Delete" onClick={() => setConfirm(p)}><Trash /></button>
+                      <Link to={`/property/${p.slug || p.id}`} className="btn btn-xs btn-outline" title="View public page" aria-label="View public page"><Eye /></Link>
+                      <details className="ap-more" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false; }}>
+                        <summary className="btn btn-xs btn-outline" aria-label="More actions">⋯</summary>
+                        <div className="ap-menu" onClick={(e) => { e.currentTarget.parentElement.open = false; }}>
+                          <button type="button" onClick={() => toggleVerify(p)}>{p.isVerified ? 'Remove verification' : 'Mark as verified'}</button>
+                          <button type="button" onClick={() => toggleFeature(p)}>{p.isFeatured ? 'Remove from featured' : 'Feature listing'}</button>
+                          {p.status !== 'rejected' && <button type="button" className="danger" onClick={() => review(p, 'rejected')}>Reject…</button>}
+                          <button type="button" className="danger" onClick={() => setConfirm(p)}><Trash /> Delete</button>
+                        </div>
+                      </details>
                     </div>
                   </td>
                 </tr>

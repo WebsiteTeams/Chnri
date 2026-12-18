@@ -37,6 +37,7 @@ export default function StaffLogin() {
   const nav = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [show, setShow] = useState(false);
+  const [demoRole, setDemoRole] = useState('Employee');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // seconds left before the server will accept another sign-in attempt (0 = none)
@@ -93,6 +94,15 @@ export default function StaffLogin() {
           <h2>Staff &amp; admin sign in</h2>
           <p className="muted small">For RNI employees and administrators. Use the email registered for you.</p>
 
+          <div role="tablist" aria-label="Staff role" style={{ display: 'flex', gap: 6, margin: '14px 0 4px', padding: 4, background: '#f1f4f9', borderRadius: 999 }}>
+            {['Employee', 'Admin', 'Telecaller'].map((r) => (
+              <button key={r} type="button" role="tab" aria-selected={demoRole === r}
+                      className={`btn btn-sm ${demoRole === r ? 'btn-primary' : ''}`}
+                      style={{ flex: 1, ...(demoRole === r ? {} : { background: 'transparent', border: 0 }) }}
+                      onClick={() => { setDemoRole(r); setForm({ email: '', password: '' }); setError(''); }}>{r}</button>
+            ))}
+          </div>
+
           {user && !STAFF_ROLES.includes(user.role) && (
             <Notice type="info">You are signed in with a customer account on this browser. Signing in here switches to your staff account.</Notice>
           )}
@@ -129,8 +139,8 @@ export default function StaffLogin() {
           {SHOW_DEMO && (
             <div className="demo-box">
               <b>Demo staff accounts</b>
-              <p className="tiny muted">Password for all: <code>Test@123</code>. Click one to fill the form.</p>
-              {DEMO_STAFF.map((a) => {
+              <p className="tiny muted">Password for all: <code>Test@123</code>. Click to fill the form.</p>
+              {DEMO_STAFF.filter((a) => a.label === demoRole).map((a) => {
                 const on = form.email === a.email;
                 return (
                   <div className="demo-row" key={a.email}>

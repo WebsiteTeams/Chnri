@@ -21,13 +21,22 @@ export const fromServer = ({ microsite, sections }) => ({
 
 export const fromPayload = (payload) => fromServer({ microsite: payload, sections: payload.sections });
 
+/** A download row still being typed (no name or web link yet) stays in the
+ *  editor only: the server refuses it, which would hold up the whole save. */
+const complete = (f) => String(f?.label || '').trim() && /^https?:\/\//i.test(String(f?.url || '').trim());
+const savedData = (s) => {
+  const data = s.sectionData || {};
+  if (s.sectionType !== 'brochureCta' || !Array.isArray(data.files)) return data;
+  return { ...data, files: data.files.filter(complete) };
+};
+
 /** What is saved: the document without the builder's own ids. */
 export const toPayload = (doc) => ({
   sections: doc.sections.map((s, i) => ({
     sectionType: s.sectionType,
     sectionOrder: i,
     isVisible: s.isVisible !== false,
-    sectionData: s.sectionData || {},
+    sectionData: savedData(s),
     settings: s.settings || {},
   })),
   theme: doc.theme,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { errMsg, errFields } from '../api/client.js';
@@ -25,6 +25,10 @@ const RENT_STEPS = [0, 5000, 10000, 15000, 25000, 40000, 75000, 150000, 500000];
 
 export default function RegisterBuyer() {
   const nav = useNavigate();
+  // someone sent here to register before applying for a job comes back to it afterwards
+  const [query] = useSearchParams();
+  const rawNext = query.get('next') || '';
+  const next = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '';
   const { user, register: doRegister } = useAuth();
   const toast = useToast();
 
@@ -49,6 +53,7 @@ export default function RegisterBuyer() {
   // straight to Preferences. Anyone else gets bounced to their dashboard.
   useEffect(() => {
     if (!user) { setResuming(false); return; }
+    if (next) { nav(next, { replace: true }); return; }
     if (user.role !== 'buyer') { nav('/dashboard', { replace: true }); return; }
     setPersonal((f) => ({ ...f, city: user.city || f.city }));
     setStep(1);
@@ -70,6 +75,7 @@ export default function RegisterBuyer() {
         password: personal.password, role: 'buyer', city: personal.city || undefined,
       });
       toast.success(`Account created. Welcome, ${created.name.split(' ')[0]}!`);
+      if (next) { nav(next, { replace: true }); return; }
       setStep(1);
     } catch (err) {
       setError(errMsg(err));
@@ -146,10 +152,10 @@ export default function RegisterBuyer() {
                 {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </Field>
-            <Field label="Password" required error={errors.password} hint="At least 12 characters; avoid common passwords">
+            <Field label="Password" required error={errors.password} hint="At least 8 characters with upper-case, lower-case, a number and a special character">
               <div className="input-icon"><Lock />
                 <input className="input" type={show ? 'text' : 'password'} value={personal.password}
-                       onChange={setP('password')} minLength={12} required style={{ paddingRight: 42 }} />
+                       onChange={setP('password')} minLength={8} required style={{ paddingRight: 42 }} />
                 <button type="button" onClick={() => setShow((s) => !s)} aria-label="Toggle password"
                         style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)' }}>
                   {show ? <EyeOff style={{ width: 17, height: 17 }} /> : <Eye style={{ width: 17, height: 17 }} />}
@@ -259,7 +265,7 @@ export default function RegisterBuyer() {
 
       {step === 0 && (
         <p className="center small muted mt-3">
-          Already have an account? <Link to="/login?role=buyer" className="gold strong">Login here</Link>
+          Already have an account? <Link to={`/login?role=buyer${next ? `&next=${encodeURIComponent(next)}` : ''}`} className="gold strong">Login here</Link>
         </p>
       )}
     </div>

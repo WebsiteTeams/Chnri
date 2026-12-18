@@ -113,10 +113,10 @@ describe('password policy', () => {
     assert.equal((await register(GOOD)).status, 201);
   });
 
+  // sign-up rule: at least 8 characters with upper-case, lower-case, a number and a special character
   for (const [label, password] of [
-    ['too short', 'Sh0rt!pw'], ['eleven characters', 'Abcdefg#192'], ['a very common password', 'password1234'], ['a common word with digits', 'Password@2026!'],
-    ['a common word and a short suffix', 'Welcome@RNI2026'], ['digits only', '123456789012'], ['one repeated character', 'aaaaaaaaaaaa'],
-    ['a repeated pattern', 'abcabcabcabc'], ['a keyboard run', 'qwertyuiop#1X'], ['a number run', 'Zx!12345678y9'],
+    ['seven characters', 'Ab1!xyz'], ['no upper-case letter', 'abcdef1!'], ['no lower-case letter', 'ABCDEF1!'],
+    ['no number', 'Abcdefg!'], ['no special character', 'Abcdefg1'], ['digits only', '123456789012'],
   ]) {
     test(`registration refuses ${label}`, async () => {
       const r = await register(password);
@@ -126,11 +126,13 @@ describe('password policy', () => {
     });
   }
 
-  test('a password built from the person\'s own details is refused', async () => {
-    const r = await register('Maya!Raman-4821', { name: 'Maya Raman' });
-    assert.equal(r.status, 422);
-    const e = await register('zorbaemail-Quill-77', { email: 'zorbaemail@test.local' });
-    assert.equal(e.status, 422);
+  test('registration accepts exactly eight characters that meet the rule', async () => {
+    assert.equal((await register('Test@123')).status, 201);
+  });
+
+  test('registration does not reject a password for containing the person\'s own name, email or phone', async () => {
+    assert.equal((await register('Maya!Raman-4821', { name: 'Maya Raman' })).status, 201);
+    assert.equal((await register('Zorbaemail-77!', { email: 'zorbaemail@test.local' })).status, 201);
   });
 
   test('the same rules apply when the password is changed', async () => {

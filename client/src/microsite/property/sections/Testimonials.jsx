@@ -15,12 +15,14 @@ export default function Testimonials({ anchorId = 'ms-testimonials', data = {}, 
         {items.map((t, i) => (
           <Card key={i} className="flex h-full flex-col gap-4 p-6">
             <span className="ms-display ms-accent text-5xl leading-none opacity-70" aria-hidden="true">“</span>
-            <p className="-mt-4 flex-1 text-[15.5px] leading-relaxed">{t.text}</p>
+            <p className="-mt-4 flex-1 text-[length:calc(15.5px*var(--ms-fs,1))] leading-relaxed">{t.text}</p>
             <div className="flex items-center justify-between gap-3">
               <span className="text-sm font-semibold">{t.name || 'Anonymous'}</span>
-              <span className="ms-accent flex gap-0.5" aria-hidden="true">
-                {Array.from({ length: 5 }).map((_, s) => <Star key={s} style={{ width: 13, height: 13 }} />)}
-              </span>
+              {(t.rating ?? 5) > 0 && (
+                <span className="ms-accent flex shrink-0 gap-0.5" role="img" aria-label={`${t.rating ?? 5} out of 5 stars`}>
+                  {Array.from({ length: Math.min(5, t.rating ?? 5) }).map((_, s) => <Star key={s} style={{ width: 13, height: 13 }} />)}
+                </span>
+              )}
             </div>
           </Card>
         ))}

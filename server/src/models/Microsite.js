@@ -31,6 +31,7 @@ const micrositeSchema = new mongoose.Schema(
       borderRadius: { type: String, enum: ['none', 'sm', 'md', 'lg', 'full'], default: 'md' },
       fontStyle: { type: String, enum: ['classic', 'modern', 'editorial'], default: 'modern' },
       sectionSpacing: { type: String, enum: ['compact', 'normal', 'spacious'], default: 'normal' },
+      textSize: { type: String, enum: ['small', 'normal', 'large', 'xlarge'], default: 'normal' },
     },
     navbar: {
       showLogo: { type: Boolean, default: true },

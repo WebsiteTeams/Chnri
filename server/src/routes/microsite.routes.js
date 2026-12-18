@@ -9,6 +9,7 @@ const ProjectImage = require('../models/ProjectImage');
 const { requireAuth, optionalAuth, requireApproved } = require('../middleware/auth');
 const { asyncHandler, makeSlug, HttpError, objectId } = require('../utils/helpers');
 const plotMap = require('../services/plotMap');
+const faira = require('../services/faira');
 const { contactAllowed } = require('../services/listingAccess');
 const { managesUserId, managedUserIds } = require('../services/staffScope');
 const sites = require('../services/microsites');
@@ -80,6 +81,7 @@ async function hydrateProperty(propertyId, { draftMap = false } = {}) {
     owner_id: owner._id ? String(owner._id) : null,
     owner_phone: owner.phone,
     owner_email: owner.email,
+    owner_faira: owner._id ? (await faira.badgesFor([owner._id]))[String(owner._id)] || null : null,
     contact_allowed: contactAllowed(property, owner),
     entity_type: 'property',
     plot_map: await (draftMap ? plotMap.draftView(property._id) : plotMap.publishedView(property._id)),
@@ -145,6 +147,7 @@ async function hydrateProject(projectId) {
     owner_verified: builder.isVerified,
     owner_experience: builder.experienceYears,
     owner_phone: builder.phone,
+    owner_faira: builder._id ? (await faira.badgesFor([builder._id]))[String(builder._id)] || null : null,
     owner_email: builder.email,
     contact_allowed: project.verificationStatus === 'verified' && builder.status !== 'suspended',
     entity_type: 'project',

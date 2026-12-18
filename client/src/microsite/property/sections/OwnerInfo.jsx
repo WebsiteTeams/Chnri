@@ -5,6 +5,7 @@ import Section from '../Section.jsx';
 import Card from '../Card.jsx';
 import ThemedButton from '../ThemedButton.jsx';
 import { Stagger } from '../motion.jsx';
+import FairaBadge from '../../../components/faira/FairaBadge.jsx';
 
 export default function OwnerInfo({ anchorId = 'ms-owner', property: p, data = {}, settings = {} }) {
   if (!p.owner_name) return null;
@@ -24,6 +25,7 @@ export default function OwnerInfo({ anchorId = 'ms-owner', property: p, data = {
               {p.owner_experience ? ` · ${p.owner_experience} yrs experience` : ''}
             </p>
             {p.owner_verified && <span className="ms-chip"><Shield style={{ width: 13, height: 13 }} /> Verified</span>}
+            {p.owner_faira && <FairaBadge member={p.owner_faira} />}
           </div>
           {p.owner_phone && <ThemedButton href={`tel:${p.owner_phone}`} icon={Phone}>Call Now</ThemedButton>}
         </Card>
