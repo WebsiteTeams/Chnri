@@ -1,6 +1,7 @@
 import { Children, useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from './Icons.jsx';
 import { carouselPages } from '../utils/carousel.js';
+import { useAutoplay } from './useAutoplay.js';
 
 const GAP = 24;
 
@@ -14,8 +15,9 @@ function metrics(el) {
 
 /** Cards in one swipeable row. `perView` is how many fit on a wide screen; the
  *  stylesheet reduces it on smaller ones. Controls appear only when there is
- *  something to scroll to. It never moves by itself. */
-export default function Carousel({ label, perView = 4, children }) {
+ *  something to scroll to. It moves by itself only when `autoPlay` (milliseconds
+ *  per page) is given, and then offers a pause button. */
+export default function Carousel({ label, perView = 4, autoPlay, children }) {
   const track = useRef(null);
   const [state, setState] = useState({ count: 1, page: 0, atStart: true, atEnd: true });
   const total = Children.count(children);
@@ -40,9 +42,11 @@ export default function Carousel({ label, perView = 4, children }) {
   }
 
   const { count, page, atStart, atEnd } = state;
+  // after the last page it starts again from the first
+  const auto = useAutoplay(() => go(atEnd ? 0 : page + 1), autoPlay, count > 1);
 
   return (
-    <div className="carousel" role="group" aria-roledescription="carousel" aria-label={label}>
+    <div className="carousel" role="group" aria-roledescription="carousel" aria-label={label} {...(autoPlay ? auto.hold : {})}>
       <div className="carousel-track" ref={track} onScroll={measure} tabIndex={count > 1 ? 0 : undefined}
            style={{ '--per-view': perView, '--gap': `${GAP}px` }}>
         {Children.map(children, (child) => <div className="carousel-slide">{child}</div>)}
@@ -62,6 +66,11 @@ export default function Carousel({ label, perView = 4, children }) {
           <button type="button" className="carousel-arrow" onClick={() => go(page + 1)} disabled={atEnd} aria-label={`Next ${label}`}>
             <ChevronRight />
           </button>
+          {auto.available && (
+            <button type="button" className="carousel-pause" onClick={auto.toggle} aria-label={`${auto.paused ? 'Play' : 'Pause'} ${label}`}>
+              {auto.paused ? 'Play' : 'Pause'}
+            </button>
+          )}
         </div>
       )}
     </div>

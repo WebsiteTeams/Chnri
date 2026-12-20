@@ -22,6 +22,7 @@ async function start() {
   app.listen(PORT, () => {
     console.log(`\n  API ready  →  http://localhost:${PORT}/api`);
     console.log(`  Health     →  http://localhost:${PORT}/api/health\n`);
+    require('./utils/keepAwake')();
   });
 }
 

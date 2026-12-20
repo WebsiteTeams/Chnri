@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { LazyMotion, MotionConfig, domAnimation, m, useInView } from 'framer-motion';
 import api from '../api/client.js';
 import SearchBar from '../components/SearchBar.jsx';
 import SearchBot from '../components/SearchBot.jsx';
-import RoleTabs, { ROLES, roleInfo } from '../components/RoleTabs.jsx';
+import { ROLES } from '../components/RoleTabs.jsx';
 import PropertyCard from '../components/PropertyCard.jsx';
 import ProjectCard from '../components/ProjectCard.jsx';
 import BankAuctionCard from '../components/BankAuctionCard.jsx';
@@ -11,13 +12,20 @@ import AgentCard from '../components/AgentCard.jsx';
 import ServiceCard from '../components/ServiceCard.jsx';
 import { LoadError, SkeletonGrid } from '../components/ui.jsx';
 import Carousel from '../components/Carousel.jsx';
+import HeroSlides from '../components/HeroSlides.jsx';
 import FairaMembersSection from '../components/faira/FairaMembersSection.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
-  Shield, Handshake, Key, Cube, ArrowRight, Check, Star, Award, Users, Building,
+  CountUp, Reveal, Stagger, StaggerItem, fadeIn, fadeUp, imageReveal, scaleReveal, staggerContainer,
+} from '../components/motion.jsx';
+import { heroCounters, withoutShown } from '../utils/homeData.js';
+import { readHomeCache, writeHomeCache } from '../utils/homeCache.js';
+import {
+  Shield, Handshake, Key, Cube, ArrowRight, Star, Award, Users, Building,
 } from '../components/Icons.jsx';
 import coimbatoreImg from '../../assets/coimbatore.jpg';
 import hyderabadImg from '../../assets/hydrebad.jpg';
+import '../styles/home.css';
 
 const CITY_TILES = [
   { name: 'Chennai', img: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=700&q=80' },
@@ -33,353 +41,381 @@ const WHY = [
   { icon: Key, title: 'End-to-end support', text: 'Home loan, legal verification, interiors and shifting — all handled by vetted partners on one platform.' },
 ];
 
-const TESTIMONIALS = [
-  { name: 'Karthik Subramanian', role: 'Bought a 3 BHK in Adyar', img: 'https://i.pravatar.cc/120?img=13', text: 'The 3D tour saved me four weekends of site visits. I shortlisted three homes from my laptop and bought the second one I actually visited.' },
-  { name: 'Priya Menon', role: 'Rented in Whitefield', img: 'https://i.pravatar.cc/120?img=32', text: 'Listed my flat as an owner and got 11 genuine enquiries in the first week. The lead dashboard made following up effortless.' },
-  { name: 'Vignesh Raman', role: 'Investor, Coimbatore', img: 'https://i.pravatar.cc/120?img=59', text: 'The RERA details and verified builder badges gave me the confidence to book an under-construction unit remotely.' },
-];
+/** Only quotes from real customers who agreed to be named belong here: add them
+ *  with `verified: true`. The section stays off the page while there are none. */
+const TESTIMONIALS = [];
+
+/** One home page request: `data` is null while loading, `failed` offers a retry. */
+function useHomeData(url, params, pick = (body) => body.data) {
+  const key = `${url}?${JSON.stringify(params || {})}`;
+  const [state, setState] = useState(() => ({ data: readHomeCache(key), failed: false }));
+  const request = useRef({ url, params, pick });
+  const load = useCallback(() => {
+    const { url: path, params: query, pick: read } = request.current;
+    const saved = readHomeCache(key);
+    setState({ data: saved, failed: false });
+    // with an earlier answer on screen, a failure leaves it there
+    const fail = () => setState({ data: saved, failed: !saved });
+    api.get(path, query ? { params: query } : undefined)
+      .then((r) => {
+        const data = read(r.data);
+        if (!data) { fail(); return; }
+        writeHomeCache(key, data);
+        setState({ data, failed: false });
+      })
+      .catch(fail);
+  }, [key]);
+  useEffect(() => { load(); }, [load]);
+  return { ...state, retry: load };
+}
+
+const readList = (body) => (Array.isArray(body?.data) ? body.data : null);
+
+function SectionHead({ id, eyebrow, title, text, to, more, center, light }) {
+  return (
+    <Reveal className={`sec-head ${center ? 'sec-head-center' : ''}`}>
+      <div>
+        {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+        <h2 id={id}>{title}</h2>
+        {text && <p>{text}</p>}
+      </div>
+      {to && <Link to={to} className={`btn ${light ? 'btn-light' : 'btn-outline'}`}>{more} <ArrowRight /></Link>}
+    </Reveal>
+  );
+}
+
+/** Cards that fill the row, with a short last row centred. `swipe` turns the
+ *  list into a sideways row on phones, so the page stays short there. */
+function CardGrid({ cols = 4, swipe, items, render }) {
+  return (
+    <Stagger className={`hm-grid hm-cols-${cols} ${swipe ? 'hm-swipe' : ''}`}>
+      {items.map((it) => <StaggerItem key={it.id ?? it.key ?? it.title ?? it.name} className="hm-cell">{render(it)}</StaggerItem>)}
+    </Stagger>
+  );
+}
+
+/** Loading, failure, empty and success for a list that is always on the page. */
+function ListState({ source, items = source.data, skeleton = 4, errorTitle, empty, children }) {
+  if (source.failed) return <LoadError title={errorTitle} onRetry={source.retry} />;
+  if (source.data === null) return <SkeletonGrid count={skeleton} />;
+  if (!items.length) return <p className="muted hm-empty">{empty}</p>;
+  return children(items);
+}
 
 function ProjectShelf({ id, tinted, carousel, eyebrow, title, text, projects }) {
-  const cards = projects.map((p) => <ProjectCard key={p.id} project={p} />);
   return (
     <section className={`section ${tinted ? 'section-tint' : ''}`} aria-labelledby={id}>
       <div className="container">
-        <div className="sec-head">
-          <div>
-            <span className="eyebrow">{eyebrow}</span>
-            <h2 id={id}>{title}</h2>
-            <p>{text}</p>
-          </div>
-          <Link to="/projects" className="btn btn-outline">All projects <ArrowRight /></Link>
-        </div>
-        {carousel
-          ? <Carousel label={title.toLowerCase()} perView={3}>{cards}</Carousel>
-          : <div className="grid g-3">{cards}</div>}
+        <SectionHead id={id} eyebrow={eyebrow} title={title} text={text} to="/projects" more="All projects" />
+        {carousel ? (
+          <Reveal>
+            <Carousel label={title.toLowerCase()} perView={3}>
+              {projects.map((p) => <ProjectCard key={p.id} project={p} />)}
+            </Carousel>
+          </Reveal>
+        ) : <CardGrid cols={3} items={projects} render={(p) => <ProjectCard project={p} />} />}
       </div>
     </section>
   );
 }
 
-export default function Home() {
-  const nav = useNavigate();
-  const { isAuthed } = useAuth();
-  const [stats, setStats] = useState(null);
-  const [featured, setFeatured] = useState(null);
-  const [auctions, setAuctions] = useState(null);
-  const [showcase, setShowcase] = useState(null);
-  const [showcaseFailed, setShowcaseFailed] = useState(false);
-  const [agents, setAgents] = useState(null);
-  const [services, setServices] = useState(null);
-  const [cities, setCities] = useState([]);
-  const [role, setRole] = useState('owner');
+function Hero({ stats }) {
+  const counters = heroCounters(stats.data);
+  const unusable = stats.failed || (stats.data !== null && !counters);
+  const rise = { variants: fadeUp };
+  return (
+    <section className="hero">
+      <HeroSlides />
+      <m.div className="container hero-inner" variants={staggerContainer} initial="hidden" animate="visible">
+        <m.span className="hero-tag" {...rise}><b>NEW</b> 3D walkthroughs on verified homes</m.span>
+        <m.h1 {...rise}>Connecting <em>fortuners</em><br />of India.</m.h1>
+        <m.p className="lede" {...rise}>
+          Buy, rent or invest with confidence. Verified listings from owners, RERA registered
+          agents and India&apos;s most trusted builders — all on one network.
+        </m.p>
 
-  function loadShowcase() {
+        <m.div className="hm-search" variants={scaleReveal}><SearchBar /></m.div>
+
+        {unusable ? (
+          <p className="hm-stats-error" role="status">
+            Live figures are unavailable right now.
+            <button type="button" className="btn btn-light btn-sm" onClick={stats.retry}>Reload figures</button>
+          </p>
+        ) : (
+          <m.div className="hero-stats" variants={fadeIn} aria-busy={!counters}>
+            {counters
+              ? counters.map((c) => (
+                <div key={c.label}><strong><CountUp value={c.value} suffix={c.suffix} /></strong><span>{c.label}</span></div>
+              ))
+              : Array.from({ length: 4 }, (_, i) => <div key={i} className="hm-stat-skel" />)}
+          </m.div>
+        )}
+      </m.div>
+    </section>
+  );
+}
+
+export default function Home() {
+  const { isAuthed } = useAuth();
+  const stats = useHomeData('/stats/public');
+  // more than the twelve shown, so that homes also in the elite shelf can be left out
+  const featured = useHomeData('/properties', { featured: 'true', limit: 16 }, readList);
+  // the ten most recently published auctions that are still upcoming or live
+  const auctions = useHomeData('/public/bank-auctions', { sort: 'newest', limit: 10 }, readList);
+  const agents = useHomeData('/users', { role: 'agent', limit: 4 }, readList);
+  const services = useHomeData('/services', { limit: 4 }, readList);
+  const cities = useHomeData('/properties/meta/cities', undefined, readList);
+  const [showcase, setShowcase] = useState(() => readHomeCache('showcase'));
+  const [showcaseFailed, setShowcaseFailed] = useState(false);
+
+  const loadShowcase = useCallback(() => {
     setShowcaseFailed(false);
-    api.get('/home/showcase').then((r) => setShowcase(r.data.data)).catch((e) => {
+    api.get('/home/showcase').then((r) => { writeHomeCache('showcase', r.data.data); setShowcase(r.data.data); }).catch((e) => {
       // an older server does not have this route at all (404): there is nothing to show, so the sections stay out of the page.
       // Any other failure (no connection, a server error) is a real problem and keeps the retry box.
       if (e?.response?.status === 404) setShowcase({ elite_properties: [], featured_projects: [], trending_projects: [] });
-      else setShowcaseFailed(true);
+      else if (!readHomeCache('showcase')) setShowcaseFailed(true);
     });
-  }
-
-  useEffect(() => {
-    api.get('/stats/public').then((r) => setStats(r.data.data)).catch(() => setStats({}));
-    api.get('/properties', { params: { featured: 'true', limit: 8 } })
-      .then((r) => setFeatured(r.data.data)).catch(() => setFeatured([]));
-    loadShowcase();
-    // the ten most recently published auctions that are still upcoming or live
-    api.get('/public/bank-auctions', { params: { sort: 'newest', limit: 10 } })
-      .then((r) => setAuctions(r.data.data)).catch(() => setAuctions([]));
-    api.get('/users', { params: { role: 'agent', limit: 4 } })
-      .then((r) => setAgents(r.data.data)).catch(() => setAgents([]));
-    api.get('/services', { params: { limit: 4 } })
-      .then((r) => setServices(r.data.data)).catch(() => setServices([]));
-    api.get('/properties/meta/cities')
-      .then((r) => setCities(r.data.data)).catch(() => {});
   }, []);
+  useEffect(() => { loadShowcase(); }, [loadShowcase]);
 
-  const cityCount = (name) => cities.find((c) => c.city === name)?.count ?? 0;
-  const info = roleInfo(role);
+  // phones hide the floating search button while the hero's own search is on screen
+  const heroRef = useRef(null);
+  const heroInView = useInView(heroRef, { amount: 0.25, initial: true });
+
+  const elite = showcase?.elite_properties || [];
+  const featuredProjects = showcase?.featured_projects || [];
+  const trending = withoutShown(showcase?.trending_projects, featuredProjects);
+  // wait for the elite shelf before choosing the featured homes, so cards do not swap after they appear
+  const featuredReady = showcase !== null || showcaseFailed;
+  const featuredItems = featuredReady && featured.data ? withoutShown(featured.data, elite, 4).slice(0, 12) : null;
+
+  const cityCount = (name) => {
+    if (!cities.data) return null;
+    const count = cities.data.find((c) => c.city === name)?.count;
+    return count > 0 ? `${count} ${count === 1 ? 'property' : 'properties'}` : 'Explore listings';
+  };
 
   return (
-    <>
-      {/* ------------------------------------------------------- hero */}
-      <section className="hero">
-        <div className="container hero-inner">
-          <span className="hero-tag"><b>NEW</b> 3D walkthroughs on 500+ verified homes</span>
-          <h1>Connecting <em>fortuners</em><br />of India.</h1>
-          <p className="lede">
-            Buy, rent or invest with confidence. Verified listings from owners, RERA registered
-            agents and India&apos;s most trusted builders — all on one network.
-          </p>
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        <div className={`home ${heroInView ? 'hero-in-view' : ''}`}>
+          {/* ------------------------------------------------------- hero */}
+          <div ref={heroRef}><Hero stats={stats} /></div>
 
-          <SearchBar />
+          {/* ------------------- AI smart search — floating launcher, right edge */}
+          <SearchBot />
 
-          <div className="hero-stats">
-            <div><strong>{stats ? `${stats.properties}+` : '—'}</strong><span>Live listings</span></div>
-            <div><strong>{stats ? `${stats.projects}+` : '—'}</strong><span>New projects</span></div>
-            <div><strong>{stats ? `${stats.agents + stats.builders}+` : '—'}</strong><span>Verified partners</span></div>
-            <div><strong>{stats ? `${stats.cities}` : '—'}</strong><span>Cities covered</span></div>
-          </div>
-        </div>
-      </section>
-
-      {/* --------------- AI smart search — floating orange launcher, right edge */}
-      <SearchBot />
-
-      {/* ------------------------------------------------ role selector */}
-     
-
-      {/* -------------------------------------------- featured listings */}
-      <section className="section">
-        <div className="container">
-          <div className="sec-head">
-            <div>
-              <span className="eyebrow">Handpicked</span>
-              <h2>Featured properties</h2>
-              <p>Verified homes with complete documentation, real photographs and 3D walkthroughs.</p>
+          {/* -------------------------------------------- featured listings */}
+          <section className="section" aria-labelledby="home-properties">
+            <div className="container">
+              <SectionHead id="home-properties" eyebrow="Handpicked" title="Featured properties"
+                           text="Verified homes with complete documentation, real photographs and 3D walkthroughs."
+                           to="/properties" more="View all properties" />
+              <ListState source={{ ...featured, data: featuredItems }} skeleton={8}
+                         errorTitle="We could not load the featured properties" empty="No featured properties to show right now.">
+                {(list) => (
+                  <Reveal>
+                    <Carousel label="featured properties" perView={4} autoPlay={4000}>
+                      {list.map((p) => <PropertyCard key={p.id} property={p} />)}
+                    </Carousel>
+                  </Reveal>
+                )}
+              </ListState>
             </div>
-            <Link to="/properties" className="btn btn-outline">View all properties <ArrowRight /></Link>
-          </div>
+          </section>
 
-          {featured === null ? <SkeletonGrid count={8} /> : (
-            <div className="grid g-4">
-              {featured.map((p) => <PropertyCard key={p.id} property={p} />)}
+          {/* ------------------------------------------ bank auction properties */}
+          <section className="section section-tint" aria-labelledby="home-auctions">
+            <div className="container">
+              <SectionHead id="home-auctions" eyebrow="Bank auctions" title="Bank auction properties"
+                           text="The latest properties banks are auctioning, with reserve price and auction date."
+                           to="/bank-auction-properties" more="View all auction properties" />
+              <ListState source={auctions} errorTitle="We could not load the auction properties" empty="No upcoming auctions to show right now.">
+                {(list) => (
+                  <Reveal>
+                    <Carousel label="bank auction properties" perView={4}>
+                      {list.map((p) => <BankAuctionCard key={p.id} item={p} />)}
+                    </Carousel>
+                  </Reveal>
+                )}
+              </ListState>
             </div>
-          )}
-        </div>
-      </section>
+          </section>
 
-      {/* ------------------------------------------ bank auction properties */}
-      <section className="section section-tint" aria-labelledby="home-auctions">
-        <div className="container">
-          <div className="sec-head">
-            <div>
-              <span className="eyebrow">Bank auctions</span>
-              <h2 id="home-auctions">Bank auction properties</h2>
-              <p>The latest properties banks are auctioning, with reserve price and auction date.</p>
+          {/* ---------------------------------------------------- services */}
+          <section className="section" aria-labelledby="home-services">
+            <div className="container">
+              <SectionHead id="home-services" eyebrow="Home services" title="Everything after the keys"
+                           text="Interiors, legal checks, home loans and shifting — from partners we have vetted."
+                           to="/services" more="All services" />
+              <ListState source={services} errorTitle="We could not load the services" empty="No services to show right now.">
+                {(list) => <CardGrid swipe items={list} render={(s) => <ServiceCard service={s} />} />}
+              </ListState>
             </div>
-            <Link to="/bank-auction-properties" className="btn btn-outline">View all auction properties <ArrowRight /></Link>
-          </div>
-          {auctions === null ? <SkeletonGrid count={4} /> : auctions.length ? (
-            <Carousel label="bank auction properties" perView={4}>
-              {auctions.map((p) => <BankAuctionCard key={p.id} item={p} />)}
-            </Carousel>
-          ) : <p className="muted">No upcoming auctions to show right now.</p>}
-        </div>
-      </section>
+          </section>
 
-      {/* --------------------------------------------- elite properties */}
-      {showcase?.elite_properties.length > 0 && (
-        <section className="section section-elite" aria-labelledby="home-elite">
-          <div className="container">
-            <div className="sec-head">
-              <div>
-                <span className="eyebrow">Elite collection</span>
-                <h2 id="home-elite">Elite properties</h2>
-                <p>A selection of premium homes picked by our team.</p>
+          <FairaMembersSection />
+
+          {/* ------------------------------------------------------ agents */}
+          <section className="section" aria-labelledby="home-agents">
+            <div className="container">
+              <SectionHead id="home-agents" eyebrow="Trusted people" title="Top rated agents"
+                           text="RERA registered professionals who know their micro-markets inside out."
+                           to="/agents" more="Browse agents" />
+              <ListState source={agents} errorTitle="We could not load the agents" empty="No agents to show right now.">
+                {(list) => <CardGrid swipe items={list} render={(a) => <AgentCard user={a} />} />}
+              </ListState>
+            </div>
+          </section>
+
+          {/* --------------------------------------------------- why choose */}
+          <section className="section section-tint" aria-labelledby="home-why">
+            <div className="container">
+              <SectionHead id="home-why" center eyebrow="Why RNI" title="Property buying, without the guesswork"
+                           text="We removed the three things buyers hate most — fake listings, hidden brokerage and endless site visits." />
+              <CardGrid items={WHY} render={(w) => {
+                const Icon = w.icon;
+                return (
+                  <article className="ftile card card-hover">
+                    <div className="ftile-ic"><Icon aria-hidden="true" /></div>
+                    <h3>{w.title}</h3>
+                    <p>{w.text}</p>
+                  </article>
+                );
+              }} />
+            </div>
+          </section>
+
+          {/* --------------------------------------------- elite properties */}
+          {elite.length > 0 && (
+            <section className="section section-elite" aria-labelledby="home-elite">
+              <div className="container">
+                <SectionHead id="home-elite" eyebrow="Elite collection" title="Elite properties"
+                             text="A selection of premium homes picked by our team." to="/properties" more="View all properties" light />
+                <Reveal variants={scaleReveal}>
+                  <Carousel label="elite properties" perView={4}>
+                    {elite.map((p) => <PropertyCard key={p.id} property={p} />)}
+                  </Carousel>
+                </Reveal>
               </div>
-              <Link to="/properties" className="btn btn-light">View all properties <ArrowRight /></Link>
-            </div>
-            <Carousel label="elite properties" perView={4}>
-              {showcase.elite_properties.map((p) => <PropertyCard key={p.id} property={p} />)}
-            </Carousel>
-          </div>
-        </section>
-      )}
-
-      {/* --------------------------------------------------- why choose */}
-      <section className="section section-tint">
-        <div className="container">
-          <div className="sec-head center">
-            <div>
-              <span className="eyebrow">Why RNI</span>
-              <h2>Property buying, without the guesswork</h2>
-              <p>We removed the three things buyers hate most — fake listings, hidden brokerage and endless site visits.</p>
-            </div>
-          </div>
-          <div className="grid g-4">
-            {WHY.map((w) => {
-              const Icon = w.icon;
-              return (
-                <article key={w.title} className="ftile card card-hover">
-                  <div className="ftile-ic"><Icon /></div>
-                  <h3>{w.title}</h3>
-                  <p>{w.text}</p>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------ cities */}
-      <section className="section">
-        <div className="container">
-          <div className="sec-head">
-            <div>
-              <span className="eyebrow">Locations</span>
-              <h2>Explore by city</h2>
-              <p>From beachside Chennai apartments to Coimbatore farmhouses.</p>
-            </div>
-          </div>
-          <div className="grid g-4">
-            {CITY_TILES.map((c) => (
-              <Link key={c.name} to={`/properties?city=${encodeURIComponent(c.name)}`} className="city">
-                <img src={c.img} alt={c.name} loading="lazy" />
-                <div className="city-txt">
-                  <h4>{c.name}</h4>
-                  <span>{cityCount(c.name)} properties</span>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ---------------------------------------------------- projects */}
-      {showcaseFailed && (
-        <section className="section">
-          <div className="container"><LoadError title="We could not load the highlighted projects" onRetry={loadShowcase} /></div>
-        </section>
-      )}
-      {!showcaseFailed && showcase === null && (
-        <section className="section section-tint">
-          <div className="container"><SkeletonGrid count={3} cols="g-3" /></div>
-        </section>
-      )}
-      {showcase?.featured_projects.length > 0 && (
-        <ProjectShelf id="home-featured" tinted eyebrow="New launches" title="Featured projects"
-                      text="Developments from builders, highlighted by our team." projects={showcase.featured_projects} />
-      )}
-      {showcase?.trending_projects.length > 0 && (
-        <ProjectShelf id="home-trending" carousel eyebrow="In demand" title="Trending projects"
-                      text="Projects worth a look right now." projects={showcase.trending_projects} />
-      )}
-
-      {/* ------------------------------------------------------ agents */}
-      <section className="section">
-        <div className="container">
-          <div className="sec-head">
-            <div>
-              <span className="eyebrow">Trusted people</span>
-              <h2>Top rated agents</h2>
-              <p>RERA registered professionals who know their micro-markets inside out.</p>
-            </div>
-            <Link to="/agents" className="btn btn-outline">Browse agents <ArrowRight /></Link>
-          </div>
-          {agents === null ? <SkeletonGrid count={4} /> : (
-            <div className="grid g-4">
-              {agents.map((a) => <AgentCard key={a.id} user={a} />)}
-            </div>
+            </section>
           )}
-        </div>
-      </section>
 
-      <FairaMembersSection />
+          {/* ------------------------------------------------------ cities */}
+          <section className="section" aria-labelledby="home-cities">
+            <div className="container">
+              <SectionHead id="home-cities" eyebrow="Locations" title="Explore by city" text="From beachside Chennai apartments to Coimbatore farmhouses." />
+              <Stagger className="hm-cities">
+                {CITY_TILES.map((c) => (
+                  <StaggerItem key={c.name} variants={imageReveal} className="hm-cell">
+                    <Link to={`/properties?city=${encodeURIComponent(c.name)}`} className="city">
+                      <img src={c.img} alt={`${c.name} city view`} loading="lazy" decoding="async" />
+                      <div className="city-txt">
+                        <h3>{c.name}</h3>
+                        {cityCount(c.name) && <span>{cityCount(c.name)}</span>}
+                      </div>
+                    </Link>
+                  </StaggerItem>
+                ))}
+              </Stagger>
+            </div>
+          </section>
 
-      {/* ---------------------------------------------------- services */}
-      <section className="section section-tint">
-        <div className="container">
-          <div className="sec-head">
-            <div>
-              <span className="eyebrow">Home services</span>
-              <h2>Everything after the keys</h2>
-              <p>Interiors, legal checks, home loans and shifting — from partners we have vetted.</p>
-            </div>
-            <Link to="/services" className="btn btn-outline">All services <ArrowRight /></Link>
-          </div>
-          {services === null ? <SkeletonGrid count={4} /> : (
-            <div className="grid g-4">
-              {services.map((s) => <ServiceCard key={s.id} service={s} />)}
-            </div>
+          {/* ---------------------------------------------------- projects */}
+          {showcaseFailed && (
+            <section className="section">
+              <div className="container"><LoadError title="We could not load the highlighted projects" onRetry={loadShowcase} /></div>
+            </section>
           )}
-        </div>
-      </section>
+          {!showcaseFailed && showcase === null && (
+            <section className="section section-tint">
+              <div className="container"><SkeletonGrid count={3} cols="g-3" /></div>
+            </section>
+          )}
+          {featuredProjects.length > 0 && (
+            <ProjectShelf id="home-featured" tinted eyebrow="New launches" title="Featured projects"
+                          text="Developments from builders, highlighted by our team." projects={featuredProjects} />
+          )}
+          {trending.length > 0 && (
+            <ProjectShelf id="home-trending" carousel eyebrow="In demand" title="Trending projects"
+                          text="Projects worth a look right now." projects={trending} />
+          )}
 
-      {/* ------------------------------------------------ testimonials */}
-      <section className="section">
-        <div className="container">
-          <div className="sec-head center">
-            <div>
-              <span className="eyebrow">Testimonials</span>
-              <h2>15,000+ families found home here</h2>
-            </div>
-          </div>
-          <div className="grid g-3">
-            {TESTIMONIALS.map((t) => (
-              <article key={t.name} className="card card-p">
-                <div className="stars mb-2">
-                  {Array.from({ length: 5 }).map((_, i) => <Star key={i} />)}
-                </div>
-                <p style={{ fontSize: '.93rem' }}>&ldquo;{t.text}&rdquo;</p>
-                <div className="row mt-3" style={{ gap: 12 }}>
-                  <img src={t.img} alt="" className="avatar" />
-                  <div>
-                    <div className="strong small">{t.name}</div>
-                    <div className="tiny muted">{t.role}</div>
+          {/* ------------------------------------------------ testimonials */}
+          {TESTIMONIALS.some((t) => t.verified) && (
+            <section className="section" aria-labelledby="home-testimonials">
+              <div className="container">
+                <SectionHead id="home-testimonials" center eyebrow="Testimonials" title="What our customers say" />
+                <CardGrid cols={3} items={TESTIMONIALS.filter((t) => t.verified)} render={(t) => (
+                  <article className="card card-p hm-quote">
+                    <div className="stars mb-2" aria-hidden="true">
+                      {Array.from({ length: 5 }).map((_, i) => <Star key={i} />)}
+                    </div>
+                    <p>&ldquo;{t.text}&rdquo;</p>
+                    <div className="row mt-3">
+                      {t.img && <img src={t.img} alt="" className="avatar" loading="lazy" />}
+                      <div>
+                        <div className="strong small">{t.name}</div>
+                        <div className="tiny muted">{t.role}</div>
+                      </div>
+                    </div>
+                  </article>
+                )} />
+              </div>
+            </section>
+          )}
+
+          {/* ----------------------------------------------------- cta band */}
+          <section className="section-sm">
+            <div className="container">
+              <Reveal variants={scaleReveal} className="cta-band">
+                <div>
+                  <span className="eyebrow hm-cta-eyebrow">List with us</span>
+                  <h2>Post your property free.<br />Reach serious buyers.</h2>
+                  <p>
+                    Owners, agents and builders all get a full dashboard — listings, 3D tours,
+                    lead pipeline and performance insights. No listing fee, ever.
+                  </p>
+                  <div className="row mt-3 hm-cta-perks">
+                    {[
+                      { icon: Users, label: 'Direct buyer enquiries' },
+                      { icon: Award, label: 'Verified badge' },
+                      { icon: Building, label: 'Builder microsites' },
+                    ].map(({ icon: Icon, label }) => (
+                      <span key={label} className="row small"><Icon aria-hidden="true" /> {label}</span>
+                    ))}
                   </div>
                 </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ----------------------------------------------------- cta band */}
-      <section className="section-sm">
-        <div className="container">
-          <div className="cta-band">
-            <div>
-              <span className="eyebrow" style={{ color: 'var(--gold-400)' }}>List with us</span>
-              <h2>Post your property free.<br />Reach 2 lakh+ serious buyers.</h2>
-              <p>
-                Owners, agents and builders all get a full dashboard — listings, 3D tours,
-                lead pipeline and performance insights. No listing fee, ever.
-              </p>
-              <div className="row mt-3" style={{ gap: 22, flexWrap: 'wrap' }}>
-                {[
-                  { icon: Users, label: '2L+ monthly visitors' },
-                  { icon: Award, label: 'Verified badge' },
-                  { icon: Building, label: 'Builder microsites' },
-                ].map(({ icon: Icon, label }) => (
-                  <span key={label} className="row small" style={{ gap: 8, color: 'rgba(255,255,255,.82)' }}>
-                    <Icon style={{ width: 16, height: 16, color: 'var(--gold-500)' }} /> {label}
-                  </span>
-                ))}
-              </div>
+                <div className="stack hm-cta-actions">
+                  <Link to={isAuthed ? '/dashboard/property/new' : '/register?role=owner'} className="btn btn-primary btn-lg">
+                    Post property free <ArrowRight />
+                  </Link>
+                  <Link to="/register?role=builder" className="btn btn-light">I&apos;m a builder</Link>
+                </div>
+              </Reveal>
             </div>
-            <div className="stack" style={{ minWidth: 230 }}>
-              <Link to={isAuthed ? '/dashboard/property/new' : '/register?role=owner'} className="btn btn-primary btn-lg">
-                Post property free <ArrowRight />
-              </Link>
-              <Link to="/register?role=builder" className="btn btn-light">I&apos;m a builder</Link>
-            </div>
-          </div>
-        </div>
-      </section>
+          </section>
 
-      {/* ----------------------------------------------- role shortcuts */}
-      <section className="section-sm" style={{ paddingBottom: 60 }}>
-        <div className="container">
-          <div className="grid g-4">
-            {ROLES.map((r) => {
-              const Icon = r.icon;
-              return (
-                <Link key={r.key} to={`/register?role=${r.key}`} className="card card-p card-hover">
-                  <div className="ftile-ic" style={{ width: 44, height: 44 }}><Icon /></div>
-                  <h4 className="mt-2">{r.title}</h4>
-                  <p className="small muted mt-1 clamp-2">{r.blurb}</p>
-                  <span className="row gold small strong mt-2" style={{ gap: 6 }}>
-                    Get started <ArrowRight style={{ width: 15, height: 15 }} />
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
+          {/* ----------------------------------------------- role shortcuts */}
+          <section className="section-sm hm-roles" aria-labelledby="home-roles">
+            <div className="container">
+              <SectionHead id="home-roles" center title="Get started on RNI" />
+              <CardGrid cols={5} items={ROLES} render={(r) => {
+                const Icon = r.icon;
+                return (
+                  <Link to={`/register?role=${r.key}`} className="card card-p card-hover hm-role">
+                    <div className="ftile-ic"><Icon aria-hidden="true" /></div>
+                    <h3>{r.title}</h3>
+                    <p className="small muted">{r.blurb}</p>
+                    <span className="row gold small strong">Get started <ArrowRight /></span>
+                  </Link>
+                );
+              }} />
+            </div>
+          </section>
         </div>
-      </section>
-    </>
+      </MotionConfig>
+    </LazyMotion>
   );
 }

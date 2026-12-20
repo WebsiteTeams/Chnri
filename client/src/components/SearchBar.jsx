@@ -36,10 +36,11 @@ export default function SearchBar({ defaultPurpose = 'sale' }) {
 
   return (
     <form className="searchbox" onSubmit={submit}>
-      <div className="searchbox-tabs">
+      <div className="searchbox-tabs" role="group" aria-label="Looking to">
         {TABS.map((t) => (
           <button key={t.key} type="button"
                   className={purpose === t.key ? 'on' : ''}
+                  aria-pressed={purpose === t.key}
                   onClick={() => setPurpose(t.key)}>
             {t.label}
           </button>
@@ -61,7 +62,7 @@ export default function SearchBar({ defaultPurpose = 'sale' }) {
 
         <div className="input-icon" style={{ flex: 1, minWidth: 180 }}>
           <Search />
-          <input className="input" placeholder="Search locality, project or landmark…"
+          <input className="input" placeholder="Search locality, project or landmark…" aria-label="Locality, project or landmark"
                  value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
 

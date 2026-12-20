@@ -3,6 +3,7 @@
 const router = require('express').Router();
 const { z } = require('zod');
 const User = require('../models/User'); // eslint-disable-line no-unused-vars -- registered for populate
+const HomeBanner = require('../models/HomeBanner');
 const { requireRole } = require('../middleware/auth');
 const { writeAudit } = require('../services/audit');
 const { SECTIONS, isEligible, orderOf } = require('../services/homeSections');
@@ -66,6 +67,55 @@ router.put('/home-page/:section/:id', admin, asyncHandler(async (req, res) => {
     { timestamps: false });
   await writeAudit(req, { targetUser: doc[s.owner], action: `home_${req.params.section.replace('-', '_')}`, newStatus: String(show), reason: `"${doc[s.name]}"` });
   res.json({ message: show ? 'Added to the home page' : 'Removed from the home page' });
+}));
+
+/* ------------------------------------------------------------ hero banner */
+const MAX_BANNERS = 8;
+const bannerRow = (b) => ({ id: String(b._id), image: b.image, active: b.active });
+const webAddress = z.string().trim().max(1000).url().refine((v) => /^https?:\/\//i.test(v), 'Use an http or https address');
+
+async function banner(id) {
+  const found = /^[0-9a-fA-F]{24}$/.test(id) ? await HomeBanner.findById(id) : null;
+  if (!found) throw new HttpError(404, 'Not found');
+  return found;
+}
+
+router.get('/home-banners', admin, asyncHandler(async (_req, res) => {
+  const rows = await HomeBanner.find().sort({ position: 1, createdAt: 1 }).lean();
+  res.json({ data: rows.map(bannerRow), limit: MAX_BANNERS });
+}));
+
+router.post('/home-banners', admin, asyncHandler(async (req, res) => {
+  const { image } = z.object({ image: webAddress }).parse(req.body);
+  if ((await HomeBanner.countDocuments()) >= MAX_BANNERS) throw new HttpError(409, `At most ${MAX_BANNERS} banner pictures`);
+  const last = await HomeBanner.findOne().sort({ position: -1 }).lean();
+  const created = await HomeBanner.create({ image, position: (last?.position ?? 0) + 1 });
+  await writeAudit(req, { action: 'home_banner_add', reason: image });
+  res.status(201).json({ data: bannerRow(created) });
+}));
+
+/** PUT /home-banners/order { ids } — the slideshow order, first to last. */
+router.put('/home-banners/order', admin, asyncHandler(async (req, res) => {
+  const { ids } = z.object({ ids: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/)).max(MAX_BANNERS) }).parse(req.body);
+  await Promise.all(ids.map((id, i) => HomeBanner.updateOne({ _id: id }, { position: i + 1 })));
+  await writeAudit(req, { action: 'home_banner_order' });
+  res.json({ message: 'Order saved' });
+}));
+
+router.patch('/home-banners/:id', admin, asyncHandler(async (req, res) => {
+  const { active } = z.object({ active: z.boolean() }).parse(req.body);
+  const found = await banner(req.params.id);
+  found.active = active;
+  await found.save();
+  await writeAudit(req, { action: 'home_banner_show', newStatus: String(active), reason: found.image });
+  res.json({ data: bannerRow(found) });
+}));
+
+router.delete('/home-banners/:id', admin, asyncHandler(async (req, res) => {
+  const found = await banner(req.params.id);
+  await found.deleteOne();
+  await writeAudit(req, { action: 'home_banner_delete', reason: found.image });
+  res.json({ message: 'Deleted' });
 }));
 
 module.exports = router;

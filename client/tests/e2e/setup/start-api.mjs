@@ -35,6 +35,8 @@ Object.assign(process.env, {
   JWT_SECRET: crypto.randomBytes(48).toString('hex'),
   DOCUMENT_ENCRYPTION_KEY: crypto.randomBytes(32).toString('hex'),
   TRUST_PROXY: '1',
+  // the specs change records directly in the database, so nothing may be remembered
+  PUBLIC_CACHE_SECONDS: '0',
   // One browser address signs in as many accounts. The per-account limit stays
   // at its default so the account pause can still be tested.
   LOGIN_MAX_FAILED_PER_IP: '500',

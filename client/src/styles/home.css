@@ -1,0 +1,194 @@
+/* Home page only: every rule is scoped to .home, so other pages that use the same
+   cards and buttons are unchanged. */
+
+/* ---------------------------------------------------------------- rhythm */
+.home .section { padding-block: 80px; }
+.home .section-sm { padding-block: 48px; }
+.home .hm-roles { padding-bottom: 68px; }
+.home .sec-head { margin-bottom: 36px; }
+.home .sec-head h2 { letter-spacing: -.028em; }
+.home .sec-head p { font-size: 1rem; }
+.home .sec-head-center { flex-direction: column; align-items: center; text-align: center; }
+.home .sec-head-center .eyebrow { justify-content: center; }
+.home .sec-head-center p { margin-inline: auto; }
+.home .section-tint + .section-tint { border-top: 1px solid var(--line); }
+.home .hm-empty { text-align: center; padding: 28px 0; }
+
+/* --------------------------------------------------- buttons and focus */
+/* the darker brand green: white text on --brand-500 reads only 2.2:1 */
+.home .btn-primary { background: var(--brand-700); box-shadow: 0 8px 20px rgba(21, 122, 2, .28); }
+.home .btn-primary:hover:not(:disabled) { background: #11650a; }
+.home .btn { transition: transform .2s var(--ease), box-shadow .2s var(--ease), background-color .2s, border-color .2s, color .2s; }
+.home .btn-lg:hover { box-shadow: 0 14px 28px rgba(7, 27, 51, .28); }
+.home .btn svg { transition: transform .2s var(--ease); }
+.home a.btn:hover svg { transform: translateX(3px); }
+.home a:focus-visible, .home button:focus-visible { outline-width: 3px; }
+.home .btn-sm { height: 44px; }
+
+/* ------------------------------------------------------------------ hero */
+/* the picture moves to its own layer so that it can settle into place */
+.home .hero { background: var(--navy-900); isolation: isolate; min-height: 660px; }
+.home .hero::before {
+  content: ''; position: absolute; inset: 0; z-index: 0;
+  background:
+    linear-gradient(105deg, rgba(7, 27, 51, .95) 0%, rgba(14, 42, 78, .86) 42%, rgba(29, 107, 46, .45) 100%),
+    url('https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1900&q=80') center/cover;
+  animation: hm-settle 1.4s var(--ease) both;
+}
+@media (max-width: 800px) {
+  .home .hero::before {
+    background:
+      linear-gradient(105deg, rgba(7, 27, 51, .95) 0%, rgba(14, 42, 78, .88) 42%, rgba(29, 107, 46, .55) 100%),
+      url('https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80') center/cover;
+  }
+}
+@keyframes hm-settle { from { transform: scale(1.06); } to { transform: none; } }
+.home .hero::after { height: 56px; z-index: 1; }
+.home .hero h1 { font-size: clamp(2rem, 5.4vw, 4.1rem); line-height: 1.08; letter-spacing: -.035em; }
+.home .hero .lede { font-size: 1.12rem; }
+.home .searchbox { padding: 10px; border-radius: var(--r-xl); box-shadow: 0 30px 70px rgba(3, 14, 30, .42); }
+.home .searchbox-tabs button { min-height: 44px; }
+.home .searchbox-tabs button.on { color: var(--brand-700); border-color: var(--brand-700); }
+.home .searchbox-row .select:focus, .home .searchbox-row .input:focus { border-color: var(--brand-600); }
+.home .hero-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; max-width: 880px; margin-top: 32px; }
+.home .hero-stats > div {
+  padding: 16px 18px; border-radius: var(--r-lg); min-height: 80px;
+  background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .16);
+}
+.home .hero-stats div strong { font-variant-numeric: tabular-nums; }
+.home .hero-stats strong span { font: inherit; color: inherit; } /* the counting span, not a label */
+.home .hm-stats-error { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 32px; color: rgba(255, 255, 255, .85); }
+
+/* -------------------------------------------------------- hero slideshow */
+.home .hm-slides { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+/* the same shade as over the built-in picture, so the headline stays readable on any photo */
+.home .hm-slides::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(105deg, rgba(7, 27, 51, .92) 0%, rgba(14, 42, 78, .8) 42%, rgba(7, 27, 51, .4) 100%);
+}
+.home .hm-slide { position: absolute; inset: 0; transform: translateX(100%); visibility: hidden; }
+.home .hm-slide img { width: 100%; height: 100%; object-fit: cover; }
+.home .hm-slide.on { transform: none; visibility: visible; transition: transform .7s var(--ease); }
+.home .hm-slide.left { transform: translateX(-100%); visibility: visible; transition: transform .7s var(--ease); }
+.home .hm-slide-ctl { position: absolute; z-index: 3; right: 20px; bottom: 60px; display: flex; align-items: center; gap: 2px; }
+.home .hm-dot { width: 28px; height: 44px; display: grid; place-items: center; }
+.home .hm-dot::after { content: ''; width: 9px; height: 9px; border-radius: 99px; background: #fff; opacity: .5; }
+.home .hm-dot.on::after { width: 22px; opacity: 1; }
+.home .hm-pause, .home .carousel-pause { min-height: 36px; padding: 0 14px; border-radius: var(--r-full); font-size: .76rem; font-weight: 700; }
+.home .hm-pause { margin-left: 8px; color: #fff; background: rgba(7, 27, 51, .55); border: 1px solid rgba(255, 255, 255, .35); }
+.home .carousel-pause { background: var(--surface); border: 1px solid var(--line); }
+@media (max-width: 580px) {
+  .home .hm-slide-ctl { right: 0; left: 0; bottom: 8px; justify-content: center; }
+}
+
+/* ----------------------------------------------------------------- grids */
+.home .hm-grid { --n: 4; --gap: 22px; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); }
+.home .hm-cols-3 { --n: 3; }
+.home .hm-cols-5 { --n: 5; --gap: 18px; }
+.home .hm-grid > .hm-cell { width: calc((100% - (var(--n) - 1) * var(--gap)) / var(--n)); }
+.home .hm-cell { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.home .hm-cities { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+
+/* ----------------------------------------------------------------- cards */
+.home .card, .home .pcard, .home .ba-card, .home .city { border-radius: 18px; }
+.home .card-hover { box-shadow: var(--sh-sm); transition: transform .25s var(--ease), box-shadow .25s var(--ease), border-color .25s var(--ease); }
+.home .card-hover:hover { transform: translateY(-5px); box-shadow: 0 22px 44px rgba(15, 27, 45, .13); }
+.home .section-elite .card-hover { border-color: rgba(255, 255, 255, .18); box-shadow: 0 18px 40px rgba(2, 10, 22, .42); }
+.home .pcard-media img, .home .jcard-media img, .home .scard-media img, .home .city img, .home .ba-card-media img { transition: transform .4s var(--ease); }
+/* a new photo (the card's arrows change it) fades in instead of snapping */
+.home .pcard-media img { animation: hm-fade .35s var(--ease); }
+@keyframes hm-fade { from { opacity: 0; } to { opacity: 1; } }
+.home .pcard-price { font-size: 1.28rem; letter-spacing: -.02em; }
+.home .pcard-body h3 { font-size: 1rem; }
+.home .pcard-fav { width: 44px; height: 44px; }
+.home .pcard .pcard-tags { right: 64px; }
+.home .pcard-nav { width: 44px; height: 44px; }
+.home .pcard-actions .btn, .home .ba-card-btn { height: 44px; }
+
+.home .ftile { padding: 32px 26px; }
+.home .ftile-ic svg { transition: transform .25s var(--ease); }
+.home .ftile:hover .ftile-ic svg { transform: scale(1.14); }
+
+.home .city { display: block; aspect-ratio: 3 / 4; height: auto; }
+.home .city-txt h3 { color: #fff; font-size: 1.16rem; }
+
+.home .hm-role { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.home .hm-role .ftile-ic { width: 46px; height: 46px; }
+.home .hm-role h3 { font-size: 1.02rem; }
+.home .hm-role > .row { gap: 6px; margin-top: auto; }
+.home .hm-role > .row svg { width: 15px; height: 15px; }
+
+.home .hm-quote p { font-size: .95rem; }
+.home .hm-quote .row { gap: 12px; }
+
+.home .fm-card { transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+.home .fm-card:hover { transform: translateY(-4px); box-shadow: var(--sh-lg); }
+
+.home .cta-band { padding: 60px 56px; }
+.home .hm-cta-eyebrow { color: var(--gold-400); }
+.home .hm-cta-perks { gap: 22px; flex-wrap: wrap; }
+.home .hm-cta-perks .row { gap: 8px; color: rgba(255, 255, 255, .85); }
+.home .hm-cta-perks svg { width: 16px; height: 16px; color: var(--gold-500); }
+.home .hm-cta-actions { min-width: 230px; }
+
+/* ------------------------------------------------------------- carousels */
+.home .carousel-arrow { width: 44px; height: 44px; transition: transform .2s var(--ease), box-shadow .2s var(--ease), opacity .2s; }
+.home .carousel-arrow:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--sh-lg); }
+
+/* ---------------------------------------------------------- smart search */
+/* orange, so it is not mistaken for the green property assistant; two classes
+   beat the shared .bot-launch rule that is declared later in globals.css */
+.home .bot-launch.bot-launch--search:not(.on) {
+  background: linear-gradient(145deg, var(--orange-500), var(--orange-700));
+  box-shadow: 0 10px 26px rgba(244, 86, 13, .4), 0 2px 6px rgba(7, 27, 51, .2);
+  animation-iteration-count: 3; /* draws the eye, then stays still */
+}
+.home .bot-launch--search .bot-launch-ping { opacity: 0; animation-iteration-count: 3; }
+.home .botdock--search { transition: opacity .25s, visibility .25s; }
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width: 1180px) {
+  .home .hm-cols-5 { --n: 3; }
+}
+@media (max-width: 1080px) {
+  .home .hm-cols-4 { --n: 2; }
+}
+@media (max-width: 940px) {
+  .home .hm-cols-3 { --n: 2; }
+  .home .hm-cities { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home .city { aspect-ratio: 4 / 3; }
+}
+@media (max-width: 720px) {
+  .home .hm-cols-5 { --n: 2; }
+}
+@media (max-width: 680px) {
+  .home .section { padding-block: 48px; }
+  .home .sec-head { margin-bottom: 24px; }
+  .home .cta-band { padding: 36px 24px; }
+  .home .hm-cta-actions { width: 100%; }
+}
+@media (max-width: 580px) {
+  .home .hm-cols-3, .home .hm-cols-4, .home .hm-cols-5 { --n: 1; --gap: 14px; }
+
+  /* long lists swipe sideways; the next card peeks in to show there is more */
+  .home .hm-swipe {
+    flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+    padding: 6px 16px 18px; margin: -6px -16px -18px; scroll-padding-inline: 16px;
+  }
+  .home .hm-swipe > .hm-cell { flex: 0 0 82%; scroll-snap-align: start; }
+
+  .home .hero { min-height: 0; padding: 40px 0 56px; }
+  .home .searchbox-tabs { flex-wrap: wrap; overflow: visible; }
+  .home .searchbox-tabs button { padding-inline: 12px; }
+  .home .hero-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+  .home .hm-cities { gap: 12px; }
+  .home .city { aspect-ratio: 1; }
+  .home .city-txt { padding: 12px; }
+
+  /* icon beside the words: the same content in about half the height */
+  .home .ftile, .home .hm-role { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 18px; }
+  .home .ftile .ftile-ic, .home .hm-role .ftile-ic { grid-row: span 3; }
+
+  .home.hero-in-view .botdock--search { opacity: 0; visibility: hidden; }
+}

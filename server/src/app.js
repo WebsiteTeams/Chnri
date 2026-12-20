@@ -10,6 +10,7 @@ const { getJwtSecret } = require('./config/secrets');
 const { trustProxyHops } = require('./config/proxy');
 const { originAllowed, warnIfUnconfigured } = require('./config/origins');
 const securityHeaders = require('./middleware/securityHeaders');
+const publicCache = require('./middleware/publicCache');
 
 // Checked while the app is being built, so a production server with a missing
 // or weak JWT_SECRET stops here instead of starting up and serving requests.
@@ -46,6 +47,8 @@ app.use(cors({
 app.use('/api/webhooks/superfone', require('./routes/superfone-webhook.routes'));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true }));
+// off under test, where records are also changed directly in the database
+app.use(publicCache(process.env.NODE_ENV === 'test' ? 0 : Number(process.env.PUBLIC_CACHE_SECONDS ?? 60)));
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
 // Query-string values are only ever plain text in this API. Express parses

@@ -3,6 +3,7 @@ const { SECTIONS, orderOf } = require('../services/homeSections');
 const { propertyCards } = require('../services/propertyCards');
 const { asyncHandler, toSnakeCase, HttpError } = require('../utils/helpers');
 const User = require('../models/User');
+const HomeBanner = require('../models/HomeBanner');
 const faira = require('../services/faira');
 const { readDocument } = require('../utils/fileCrypto');
 const { publicProfile } = require('../middleware/rateLimits');
@@ -23,6 +24,12 @@ async function eliteProperties() {
     .sort(orderOf(s)).limit(s.limit).lean();
   return propertyCards(rows);
 }
+
+/** GET /banners — the hero slideshow. */
+router.get('/banners', asyncHandler(async (_req, res) => {
+  const rows = await HomeBanner.find({ active: true }).sort({ position: 1, createdAt: 1 }).limit(8).lean();
+  res.json({ data: rows.map((b) => ({ id: String(b._id), image: b.image })) });
+}));
 
 /** GET /showcase — the curated lists on the home page. */
 router.get('/showcase', asyncHandler(async (_req, res) => {

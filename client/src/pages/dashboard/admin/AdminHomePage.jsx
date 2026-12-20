@@ -4,6 +4,7 @@ import api, { errMsg } from '../../../api/client.js';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { Empty, LoadError, PageLoader } from '../../../components/ui.jsx';
 import { Building, Home, Plus } from '../../../components/Icons.jsx';
+import HeroBanners from './HeroBanners.jsx';
 
 const SECTIONS = [
   { key: 'featured-projects', label: 'Featured projects', noun: 'project', path: 'project', icon: Building, rule: 'Only verified projects can be added.' },
@@ -78,6 +79,8 @@ export default function AdminHomePage() {
         </div>
         <Link to="/" className="btn btn-outline">View home page</Link>
       </div>
+
+      <HeroBanners />
 
       <div className="pills">
         {SECTIONS.map((s) => (

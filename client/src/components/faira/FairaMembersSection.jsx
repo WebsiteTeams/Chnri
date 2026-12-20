@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import api, { apiBase } from '../../api/client.js';
 import Carousel from '../Carousel.jsx';
-import { Avatar } from '../ui.jsx';
+import { Avatar, LoadError } from '../ui.jsx';
+import { Reveal } from '../motion.jsx';
 import { Award } from '../Icons.jsx';
 
 function MemberCard({ m }) {
@@ -31,10 +32,24 @@ function Board({ title, members }) {
 /** Home page: verified FAIRA members (who agreed to be shown) by board. Hidden when there are none. */
 export default function FairaMembersSection() {
   const [data, setData] = useState(null);
-  useEffect(() => { api.get('/home/faira-members').then((r) => setData(r.data.data)).catch(() => setData(null)); }, []);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    setFailed(false);
+    api.get('/home/faira-members').then((r) => setData(r.data.data))
+      // 404: an older server without this route, so there is nothing to show
+      .catch((e) => { if (e?.response?.status !== 404) setFailed(true); });
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  if (failed) {
+    return (
+      <section className="section">
+        <div className="container"><LoadError title="We could not load the FAIRA members" onRetry={load} /></div>
+      </section>
+    );
+  }
   if (!data || (!data.national.length && !data.state.length)) return null;
   return (
-    <section className="section" aria-labelledby="home-faira">
+    <section className="section section-tint" aria-labelledby="home-faira">
       <div className="container">
         <div className="sec-head">
           <div>
@@ -43,8 +58,10 @@ export default function FairaMembersSection() {
             <p>Federation of All India Real Estate Association board members on RNI.</p>
           </div>
         </div>
-        <Board title="National Board Members" members={data.national} />
-        <Board title="State Board Members" members={data.state} />
+        <Reveal>
+          <Board title="National Board Members" members={data.national} />
+          <Board title="State Board Members" members={data.state} />
+        </Reveal>
       </div>
     </section>
   );

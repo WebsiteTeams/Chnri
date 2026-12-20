@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, m } from 'framer-motion';
 import api, { errMsg } from '../api/client.js';
 import PropertyCard from './PropertyCard.jsx';
 import { Notice } from './ui.jsx';
@@ -98,10 +99,13 @@ export default function SearchBot() {
       </div>
 
       {/* -------------------------------------------------------- panel */}
-      {open && (
-        <>
-          <div className="bot-scrim" onClick={() => setOpen(false)} />
-          <section className="bot-panel bot-panel--search" role="dialog" aria-label="Smart property search">
+      {open && <div className="bot-scrim" onClick={() => setOpen(false)} />}
+      <AnimatePresence>
+        {open && (
+          <m.section key="panel" className="bot-panel bot-panel--search" role="dialog" aria-label="Smart property search"
+                     style={{ animation: 'none' }} initial={{ opacity: 0, y: 14, scale: 0.96 }}
+                     animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.97 }}
+                     transition={{ duration: 0.22 }}>
             <header className="bot-head bot-head--search">
               <span className="bot-avatar bot-avatar--search"><Search /></span>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -203,9 +207,9 @@ export default function SearchBot() {
                 ? 'Understands plain English. Results come from live listings only.'
                 : <>Keyword matching. Add <code>ANTHROPIC_API_KEY</code> on the server for full language understanding.</>}
             </p>
-          </section>
-        </>
-      )}
+          </m.section>
+        )}
+      </AnimatePresence>
     </>
   );
 }
