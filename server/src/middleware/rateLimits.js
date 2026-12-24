@@ -33,6 +33,16 @@ const DEFAULTS = {
   COMMUNITY_CONNECT: [30, 60],  // connection requests
   COMMUNITY_REPORT: [15, 60],
   COMMUNITY_REACT: [200, 10],   // likes and saves
+  INVESTMENT_APPLY: [10, 60],   // investor / provider / consultant applications and profile edits, per account
+  INVESTMENT_UPLOAD: [60, 60],  // investment images and documents, per account
+  INVESTMENT_ENQUIRY: [10, 60], // new enquiries, per account
+  INVESTMENT_REFERRAL: [20, 60], // consultant referrals, per account
+  INVESTMENT_MICROSITE: [600, 10], // microsite builder saves (autosave included), per account
+  INVESTMENT_CALC: [60, 10],    // return calculator previews, per account
+  SERVICES_EDIT: [200, 10],     // portfolio, project and division edits, per account
+  SERVICES_BOOKING: [20, 60],   // new bookings, per account
+  SERVICES_REVIEW: [20, 60],    // reviews and replies, per account
+  ONBOARDING: [60, 60],         // feature walk-through finished or skipped, per account
 };
 
 function setting(name, which) {
@@ -99,4 +109,21 @@ const jobReporting = limiter('JOB_REPORT', { message: 'Too many reports from thi
 const communityLimit = Object.fromEntries(['post', 'media', 'comment', 'connect', 'report', 'react']
   .map((n) => [n, limiter(`COMMUNITY_${n.toUpperCase()}`, { key: accountKey, message: 'You are doing that too often. Please wait a little.' })]));
 
-module.exports = { communityLimit, jobApplyByIp, jobApplyByMobile, jobPosting, jobReporting, leadSubmission, contactReveal, publicProfile, registration, passwordChange, recovery, resetAttempt, DEFAULTS };
+const investmentLimit = {
+  apply: limiter('INVESTMENT_APPLY', { key: accountKey, message: 'You are doing that too often. Please wait a little.' }),
+  upload: limiter('INVESTMENT_UPLOAD', { key: accountKey, message: 'Too many uploads. Please wait a little.' }),
+  enquiry: limiter('INVESTMENT_ENQUIRY', { key: accountKey, message: 'You have sent several enquiries. Please wait a little before sending another.' }),
+  referral: limiter('INVESTMENT_REFERRAL', { key: accountKey, message: 'You have sent many referrals. Please wait a little.' }),
+  microsite: limiter('INVESTMENT_MICROSITE', { key: accountKey, message: 'You are saving too often. Please wait a moment.' }),
+  calc: limiter('INVESTMENT_CALC', { key: accountKey, message: 'Too many calculations. Please wait a little.' }),
+};
+
+const servicesLimit = {
+  booking: limiter('SERVICES_BOOKING', { key: accountKey, message: 'You have made several bookings. Please wait a little.' }),
+  review: limiter('SERVICES_REVIEW', { key: accountKey, message: 'You are doing that too often. Please wait a little.' }),
+  edit: limiter('SERVICES_EDIT', { key: accountKey, message: 'You are saving too often. Please wait a moment.' }),
+};
+
+const onboardingLimit = limiter('ONBOARDING', { key: accountKey, message: 'You are doing that too often. Please wait a little.' });
+
+module.exports = { onboardingLimit, servicesLimit, investmentLimit, communityLimit, jobApplyByIp, jobApplyByMobile, jobPosting, jobReporting, leadSubmission, contactReveal, publicProfile, registration, passwordChange, recovery, resetAttempt, DEFAULTS };

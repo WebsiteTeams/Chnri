@@ -34,6 +34,13 @@ const fairaSchema = new mongoose.Schema({
   reviewedAt: { type: Date },
 }, { _id: false, timestamps: { createdAt: false, updatedAt: true } });
 
+// How a person left each feature walk-through: finished it, or skipped it. Absent = never seen.
+// One small sub-document per feature, so there can never be two records for the same tour.
+const tourState = new mongoose.Schema({
+  status: { type: String, enum: ['completed', 'skipped'], required: true },
+  at: { type: Date, default: Date.now },
+}, { _id: false });
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 120 },
@@ -71,6 +78,11 @@ const userSchema = new mongoose.Schema(
     approvedAt: { type: Date },
     approvalNote: { type: String, trim: true, maxlength: 500 },
     fairaMembership: { type: fairaSchema, select: false },
+    onboarding: {
+      microsite: { type: tourState },
+      video: { type: tourState },
+      tour: { type: tourState },
+    },
   },
   { timestamps: true }
 );

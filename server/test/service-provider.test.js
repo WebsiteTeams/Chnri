@@ -62,10 +62,23 @@ describe('onboarding', () => {
     assert.equal((await save('arch', { pan: 'NOTAPAN' })).status, 422);
   });
 
+  test('the number typed beside a PAN card must be a real PAN', async () => {
+    for (const bad of ['ABCDE1234F', 'ABC1E1234F', 'ABCPE12345', 'ABCPE1234', 'ABCPE1234FG', 'abcpe123', 'NOTAPAN', '1234567890']) {
+      assert.equal((await upload('arch', 'pan', { id_number: bad })).status, 422, bad);
+    }
+    // lowercase is normalised, empty is allowed, and the rule only applies to the PAN card
+    const doc = ok(await upload('arch', 'pan', { id_number: 'abcpe1234f' }), 201).data;
+    assert.ok(doc.id);
+    ok(await upload('arch', 'pan'), 201);
+    for (const cat of ['C', 'H', 'F', 'A', 'T', 'B', 'L', 'J', 'G']) {
+      ok(await upload('arch', 'pan', { id_number: `ABC${cat}E1234F` }), 201);
+    }
+  });
+
   test('submission needs identity and every required qualification document', async () => {
     assert.equal((await submit('arch')).status, 422);
     assert.equal((await upload('arch', 'membership_certificate')).status, 422, 'not an architect document');
-    ok(await upload('arch', 'pan', { id_number: 'ABCDE1234F' }), 201);
+    ok(await upload('arch', 'pan', { id_number: 'ABCPE1234F' }), 201);
     ok(await upload('arch', 'degree_certificate'), 201);
     assert.equal((await submit('arch')).status, 422, 'the degree is not the registration certificate');
     ok(await upload('arch', 'registration_certificate'), 201);
@@ -166,7 +179,7 @@ describe('review', () => {
     assert.equal((await api('GET', `/admin/service-documents/${doc.id}/file`, { token: t.staff })).status, 200);
     assert.ok(await AuditLog.exists({ targetUser: u.arch._id, action: 'document_view' }));
     const seen = await detail('arch', 'staff');
-    assert.ok(seen.documents.every((d) => !d.fileKey && d.idNumber !== 'ABCDE1234F'));
+    assert.ok(seen.documents.every((d) => !d.fileKey && d.idNumber !== 'ABCPE1234F'));
   });
 });
 
@@ -227,7 +240,7 @@ describe('listings and microsite', () => {
     assert.deepEqual(s.packages.map((p) => [p.name, p.price]), [['Basic', 25000], ['Full', null]]);
     assert.equal(s.faqs[0].answer, 'Depends on scope.');
     assert.deepEqual(s.related.map((x) => x.id), [t.second], 'only the same provider');
-    for (const secret of [u.arch.email, 'ABCDE1234F', 'fileKey', 'passwordHash', 'rating', 'approval_status', 'Asha Rao Studio']) {
+    for (const secret of [u.arch.email, 'ABCPE1234F', 'fileKey', 'passwordHash', 'rating', 'approval_status', 'Asha Rao Studio']) {
       assert.ok(!r.text.includes(secret), `exposes ${secret}`);
     }
     assert.equal(s.contact.email, null);

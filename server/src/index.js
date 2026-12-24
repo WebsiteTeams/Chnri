@@ -18,6 +18,8 @@ async function start() {
   if (process.env.NODE_ENV !== 'test') require('./services/telecalling/assignment').startScheduler();
 
   if (process.env.NODE_ENV !== 'test') require('./services/videoStudio/jobs').startScheduler();
+  // closes home bookings the provider never answered
+  if (process.env.NODE_ENV !== 'test') require('./services/servicesPlatform/booking').startScheduler();
 
   app.listen(PORT, () => {
     console.log(`\n  API ready  →  http://localhost:${PORT}/api`);

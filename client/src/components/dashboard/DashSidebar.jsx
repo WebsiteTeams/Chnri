@@ -1,13 +1,20 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import api from '../../api/client.js';
 import { NavLink } from 'react-router-dom';
 import Logo from '../Logo.jsx';
 import {
   Dashboard, Home, Plus, Building, Wrench, Inbox, Heart, Settings, Shield, User, Calendar,
-  Chart, Users, Document, Clock, ChevronDown, X, Layers, Key, Briefcase, Award, Play,
+  Chart, Users, Document, Clock, ChevronDown, X, Layers, Key, Briefcase, Award, Play, Star,
 } from '../Icons.jsx';
 
 export default function DashSidebar({ user, mobileOpen, onClose }) {
   const [adminOpen, setAdminOpen] = useState(true);
+  // a provider's menu follows the divisions they registered for (professional, home, or both)
+  const [divs, setDivs] = useState(null);
+  useEffect(() => {
+    if (user.role !== 'service') return;
+    api.get('/service-providers/me').then((r) => setDivs(r.data.data)).catch(() => setDivs(null));
+  }, [user.role, user.id]);
 
   const isPending = user.approval_status === 'pending';
   // Post-listing links stay visible while pending — RequireApproved (App.jsx)
@@ -39,7 +46,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
       { to: '/dashboard/telecalling/performance', label: 'My Performance', icon: Chart },
     ] },
   ] : [
-    { title: 'Menu', links: [{ to: '/dashboard', label: 'Overview', icon: Dashboard, end: true }] },
+    { title: 'Menu', links: user.role === 'buyer' ? [] : [{ to: '/dashboard', label: 'Overview', icon: Dashboard, end: true }] },
     { title: 'Properties', links: canProperty ? [
       { to: '/dashboard/properties', label: 'My Properties', icon: Home },
       { to: '/dashboard/property/new', label: 'Post Property', icon: Plus, locked: isPending },
@@ -52,6 +59,19 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
     { title: 'Services', links: isService ? [
       { to: '/dashboard/services', label: 'My Services', icon: Wrench },
       { to: '/dashboard/service/new', label: user.role === 'service' ? 'Add New Service' : 'Add Service', icon: Plus, locked: isPending },
+    ] : [] },
+    { title: 'Service Provider', links: user.role === 'service' ? [
+      { to: '/dashboard/provider', label: 'Divisions', icon: Layers, end: true },
+      ...(divs?.divisions.includes('professional') ? [
+        { to: '/dashboard/provider/portfolio', label: 'Portfolio', icon: Briefcase },
+        { to: '/dashboard/provider/projects', label: 'Projects', icon: Layers },
+      ] : []),
+      ...(divs?.divisions.includes('home') ? [
+        { to: '/dashboard/provider/bookings', label: 'Bookings', icon: Calendar, count: divs.home?.pending_bookings || 0 },
+        { to: '/dashboard/provider/business', label: 'Home Business', icon: Wrench },
+        { to: '/dashboard/provider/home-services', label: 'Services & Prices', icon: Document },
+      ] : []),
+      ...(divs ? [{ to: '/dashboard/provider/reviews', label: 'Reviews', icon: Star }] : []),
     ] : [] },
     { title: 'Jobs', links: canJobs ? [
       { to: '/dashboard/jobs', label: 'My Requirements', icon: Briefcase, end: true },
@@ -75,9 +95,22 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
       { to: '/rentals', label: 'Rental Management', icon: Key },
       ...(isPartner ? [{ to: '/community', label: 'Community', icon: Users }] : []),
     ] },
+    { title: 'Invest', links: ['owner', 'buyer', 'agent', 'builder', 'service'].includes(user.role) ? [
+      { to: '/dashboard/investments', label: 'Investments hub', icon: Chart, end: true },
+      { to: '/dashboard/investor', label: 'My dashboard', icon: Dashboard, end: true },
+      { to: '/dashboard/investor/enquiries', label: 'My enquiries', icon: Inbox },
+      { to: '/dashboard/investor/agreements', label: 'My agreements', icon: Document },
+      ...(user.role === 'agent' ? [{ to: '/dashboard/investment-consultant', label: 'Referrals', icon: Users }] : []),
+    ] : [] },
+    { title: 'Offer investments', links: ['owner', 'builder'].includes(user.role) ? [
+      { to: '/dashboard/provider/investments', label: 'My listings', icon: Building, end: true },
+      { to: '/dashboard/provider/investments/enquiries', label: 'Enquiries received', icon: Inbox },
+      { to: '/dashboard/provider/investments/agreements', label: 'Agreements', icon: Document },
+    ] : [] },
   ];
 
   const accountLinks = [
+    ...(['telecaller', 'employee'].includes(user.role) || isAdmin ? [] : [{ to: '/dashboard/my-bookings', label: 'My Bookings', icon: Calendar }]),
     { to: '/dashboard/profile', label: user.role === 'service' ? 'Profile & Business' : 'Account', icon: Settings },
     ...(['agent', 'builder', 'service'].includes(user.role) ? [{ to: `/dashboard/${user.role}/verification`, label: 'Verification', icon: Shield }] : []),
     ...(['agent', 'builder'].includes(user.role) ? [{ to: '/dashboard/faira', label: 'FAIRA Membership', icon: Award }] : []),
@@ -94,6 +127,7 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
         { to: '/dashboard/admin/employees', label: 'Employees', icon: Users },
         { to: '/dashboard/admin/telecalling', label: 'Telecalling', icon: Users },
         { to: '/dashboard/admin/community', label: 'Community', icon: Users },
+        { to: '/dashboard/admin/investments', label: 'Investments', icon: Chart },
       ] : []),
     ] },
     { title: 'Approvals', links: [
@@ -106,6 +140,12 @@ export default function DashSidebar({ user, mobileOpen, onClose }) {
       ...(hasListings ? [{ to: '/dashboard/admin/properties', label: isAdmin ? 'Manage Properties' : 'Property Verification', icon: Home }] : []),
       ...(portals.includes('builder') ? [{ to: '/dashboard/admin/projects', label: 'Manage Projects', icon: Building }] : []),
       ...(portals.includes('service') ? [{ to: '/dashboard/admin/services', label: 'Manage Services', icon: Wrench }] : []),
+      ...(portals.includes('service') ? [
+        { to: '/dashboard/admin/services-platform', label: 'Services Platform', icon: Chart },
+        { to: '/dashboard/admin/service-divisions', label: 'Providers by Division', icon: Shield },
+        { to: '/dashboard/admin/service-bookings', label: 'Service Bookings', icon: Calendar },
+        { to: '/dashboard/admin/service-categories', label: 'Service Categories', icon: Layers },
+      ] : []),
       ...(hasListings ? [{ to: '/dashboard/admin/microsites', label: 'Microsites', icon: Layers }] : []),
       ...(isAdmin ? [
         { to: '/dashboard/admin/bank-auctions', label: 'Bank Auctions', icon: Document, end: true },

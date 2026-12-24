@@ -10,6 +10,7 @@ const Notification = require('../models/Notification');
 const ServiceProviderProfile = require('../models/ServiceProviderProfile');
 const ServiceProviderDocument = require('../models/ServiceProviderDocument');
 const provider = require('../services/serviceProvider');
+const divisions = require('../services/servicesPlatform/divisions');
 const { getRule, qualificationRequired, RULES } = require('../config/serviceCategoryRules');
 const { managedUserIds, assertCanManageId, canManage, reviewersFor } = require('../services/staffScope');
 const { writeAudit } = require('../services/audit');
@@ -217,7 +218,9 @@ async function ensureReviewer(req, profile) {
 }
 
 function assertOpen(profile) {
-  if (profile.lifecycleStatus === 'draft') throw new HttpError(409, 'The provider has not submitted this application yet');
+  // a home-only provider's application is the home division's, not the professional one
+  const homeOpen = ['submitted', 'active'].includes(profile.homeStatus) && divisions.divisionsOf(profile).includes('home');
+  if (profile.lifecycleStatus === 'draft' && !homeOpen) throw new HttpError(409, 'The provider has not submitted this application yet');
   if (profile.lifecycleStatus === 'rejected') throw new HttpError(409, 'This application is rejected. Reopen it first.');
 }
 

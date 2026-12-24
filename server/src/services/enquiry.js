@@ -62,7 +62,7 @@ async function openLead(doc, { channel } = {}) {
 }
 
 async function upsertLead(doc) {
-  const listing = doc.property || doc.project || doc.service || doc.bankAuction || 'general';
+  const listing = doc.property || doc.project || doc.service || doc.bankAuction || doc.professional || 'general';
   const dedupeKey = `${doc.phone}|${doc.source}|${listing}`;
 
   // A lead stops holding the key once it is closed or more than a day old, so
@@ -84,6 +84,7 @@ async function upsertLead(doc) {
       project: doc.project || null,
       service: doc.service || null,
       bankAuction: doc.bankAuction || null,
+      professional: doc.professional || null,
       status: { $nin: CLOSED_STATUSES },
       createdAt: { $gte: new Date(Date.now() - REPEAT_WINDOW_MS) },
     },

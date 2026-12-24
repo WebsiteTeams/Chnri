@@ -1,150 +1,103 @@
-import { useEffect, useState } from 'react';
-import { useAuth } from '../../../context/AuthContext.jsx';
+// Admin: review the pages providers build for their investment listings.
+// An admin sees exactly what visitors would see, a list of what changed, and
+// approves, asks for changes, or takes a live page down. The figures on a page
+// are the listing's own and cannot be edited by the provider's page.
+import { useCallback, useEffect, useState } from 'react';
 import api, { errMsg } from '../../../api/client.js';
-import { useToast } from '../../../context/ToastContext.jsx';
-import { Empty, LoadError, Modal, PageLoader } from '../../../components/ui.jsx';
-import { timeAgo, titleCase, PORTAL_LABEL } from '../../../utils/format.js';
-import { Layers, Eye, Trash, Shield } from '../../../components/Icons.jsx';
-import { TEMPLATE_BY_ID } from '../../../microsite/property/templates.js';
+import IframePreview from '../../../microsite/property/IframePreview.jsx';
+import InvestmentMicrosite from '../../../microsite/investment/InvestmentMicrosite.jsx';
+import { Empty, LoadError, Notice, PageLoader } from '../../../components/ui.jsx';
 
-const clientOrigin = window.location.origin;
+const STATES = [['submitted', 'Waiting for review'], ['live', 'Live'], ['suspended', 'Taken down']];
+const date = (d) => (d ? new Date(d).toLocaleString('en-IN') : '–');
+
+function Review({ ids, onBack }) {
+  const [d, setD] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [device, setDevice] = useState('desktop');
+  const [busy, setBusy] = useState(false);
+  const url = `/admin/investments/microsites/${ids.microsite}`;
+  const load = useCallback(() => { setFailed(false); api.get(`${url}/versions/${ids.version}`).then((r) => setD(r.data.data)).catch(() => setFailed(true)); }, [url, ids.version]);
+  useEffect(load, [load]);
+
+  const act = async (fn) => { setBusy(true); setMsg(null); try { await fn(); await load(); } catch (e) { setMsg(['err', errMsg(e)]); } finally { setBusy(false); } };
+  const decide = (decision) => {
+    const note = decision === 'reject' ? window.prompt('What should the provider change? They will see this.') : window.prompt('Optional note for the provider:') || '';
+    if (note === null || (decision === 'reject' && !note.trim())) return;
+    act(async () => { await api.post(`${url}/versions/${ids.version}/decision`, { decision, ...(note.trim() ? { note: note.trim() } : {}) }); setMsg(['ok', decision === 'approve' ? 'Approved. The provider can now publish it.' : 'Sent back to the provider.']); });
+  };
+  const suspend = () => { const reason = window.prompt('Why is this page being taken down? The provider will see this.'); if (reason?.trim()) act(async () => { await api.post(`${url}/suspend`, { reason: reason.trim() }); setMsg(['ok', 'The page is taken down.']); }); };
+  const unsuspend = () => act(async () => { await api.post(`${url}/unsuspend`); setMsg(['ok', 'The page can be shown again.']); });
+
+  if (failed) return <LoadError message="Could not load this version." onRetry={load} />;
+  if (!d) return <PageLoader label="Loading…" />;
+  const v = d.version;
+  const isLive = d.live?.id === v.id;
+  const width = device === 'mobile' ? 390 : '100%';
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button className="btn btn-sm btn-outline" onClick={onBack}>← Back to the list</button>
+        <b>{d.preview.title}</b><span className="badge badge-outline">Version {v.number} · {v.status}</span>
+        {d.suspended && <span className="badge badge-red">Taken down</span>}
+      </div>
+      {msg && <Notice type={msg[0]}>{msg[1]}</Notice>}
+      {d.opportunityStatus !== 'approved' && d.opportunityStatus !== 'published' && <Notice type="info">The listing itself is "{d.opportunityStatus}", so the provider cannot publish this page yet.</Notice>}
+      {d.adminHold && <Notice type="info">The listing is on hold.</Notice>}
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {v.status === 'submitted' && <><button className="btn btn-sm btn-primary" disabled={busy} onClick={() => decide('approve')}>Approve</button><button className="btn btn-sm btn-outline" disabled={busy} onClick={() => decide('reject')}>Ask for changes</button></>}
+        {isLive && !d.suspended && <button className="btn btn-sm btn-outline" disabled={busy} onClick={suspend}>Take this page down</button>}
+        {d.suspended && <button className="btn btn-sm btn-primary" disabled={busy} onClick={unsuspend}>Let it be shown again</button>}
+      </div>
+      {d.suspended && <Notice type="err">Taken down: {d.suspended.reason}</Notice>}
+      {v.note && <p className="small muted" style={{ margin: 0 }}>Provider's note: {v.note}</p>}
+      {v.reviewNote && <p className="small" style={{ margin: 0 }}><b>Review note:</b> {v.reviewNote}</p>}
+
+      <div className="grid" style={{ gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 1fr)', alignItems: 'start', gap: 14 }}>
+        <div className="card" style={{ padding: 8 }}>
+          <div className="row" style={{ gap: 6, marginBottom: 8 }}>{[['desktop', 'Desktop'], ['mobile', 'Mobile']].map(([k, l]) => <button key={k} className={`btn btn-xs ${device === k ? 'btn-primary' : 'btn-outline'}`} onClick={() => setDevice(k)}>{l}</button>)}</div>
+          <div style={{ height: '72vh', background: '#e9ebf1' }}>
+            <IframePreview width={width} fit={1100} title="Page under review" style={{ margin: '0 auto', height: '100%', background: '#fff' }}>
+              <InvestmentMicrosite o={d.preview} microsite={d.preview.microsite} ctx={{ openDoc: () => {}, isAuthed: false }} />
+            </IframePreview>
+          </div>
+        </div>
+        <div className="stack" style={{ gap: 12 }}>
+          <div className="card card-p stack" style={{ gap: 6 }}>
+            <b>What changed{d.live && !isLive ? ' since the live page' : ''}</b>
+            <ul style={{ margin: 0, paddingLeft: 18 }}>{d.changes.map((c, i) => <li key={i} className="small">{c}</li>)}</ul>
+          </div>
+          <div className="card card-p stack" style={{ gap: 6 }}>
+            <b>History</b>
+            {d.history.length === 0 ? <span className="small muted">Nothing yet.</span> : d.history.map((h, i) => <div key={i} className="small"><b>{h.action.replace('microsite_', '').replace(/_/g, ' ')}</b>{h.to ? ` · ${h.to}` : ''}{h.reason ? ` — ${h.reason}` : ''}<div className="tiny muted">{h.by || ''} · {date(h.at)}</div></div>)}
+          </div>
+          <p className="tiny muted" style={{ margin: 0 }}>Amounts, terms, the risk disclosure and the verified badge come from the listing and cannot be changed by the page.</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminMicrosites() {
-  const { isAdmin, managedPortals } = useAuth();
-  const toast = useToast();
-  const portals = isAdmin ? ['owner', 'agent', 'builder', 'service'] : managedPortals;
-
-  const [portal, setPortal] = useState(portals[0] || '');
-  const [rows, setRows] = useState(null);
-  const [confirm, setConfirm] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [filters, setFilters] = useState({ status: '', type: '', q: '' });
-  const [search, setSearch] = useState('');
-  const [loadError, setLoadError] = useState('');
-
-  const load = () => {
-    if (!portal) { setRows([]); return; }
-    setLoadError('');
-    const params = { portal, limit: 60, ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v)) };
-    api.get('/admin/microsites', { params }).then((r) => setRows(r.data.data))
-      .catch((e) => setLoadError(errMsg(e, 'Could not load microsites')));
-  };
-  useEffect(() => { setRows(null); load(); }, [portal, filters]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function toggleStatus(row) {
-    const next = row.status === 'published' ? 'draft' : 'published';
-    const question = next === 'published'
-      ? `Publish "${row.propertyTitle}"? The lister's saved draft becomes public.`
-      : `Take "${row.propertyTitle}" offline?`;
-    if (!window.confirm(question)) return;
-    try {
-      const { data } = await api.put(`/admin/microsites/${row.id}/status`, { status: next });
-      toast.success(data.message);
-      if (data.data?.mapSync?.status === 'failed') toast.error(data.data.mapSync.message);
-      load();
-    } catch (err) { toast.error(errMsg(err)); }
-  }
-
-  async function remove() {
-    setBusy(true);
-    try {
-      await api.delete(`/admin/microsites/${confirm.id}`);
-      toast.success('Microsite deleted');
-      setConfirm(null);
-      load();
-    } catch (err) {
-      toast.error(errMsg(err));
-    } finally { setBusy(false); }
-  }
-
-  if (!portals.length) {
-    return <Empty icon={Shield} title="No portal assigned yet">You're not in charge of any portal.</Empty>;
-  }
-
+  const [state, setState] = useState('submitted');
+  const [d, setD] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [open, setOpen] = useState(null);
+  const load = useCallback(() => { setFailed(false); api.get('/admin/investments/microsites', { params: { state } }).then((r) => setD(r.data)).catch(() => setFailed(true)); }, [state]);
+  useEffect(load, [load]);
+  if (open) return <Review ids={open} onBack={() => { setOpen(null); setD(null); load(); }} />;
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <h2>Manage microsites</h2>
-        <p className="muted small mt-1">Every microsite built across listers — publish, unpublish or remove.</p>
-      </div>
-
-      {portals.length > 1 && (
-        <div className="pills">
-          {portals.map((p) => (
-            <button key={p} className={`pill ${portal === p ? 'on' : ''}`} onClick={() => setPortal(p)}>
-              {PORTAL_LABEL[p]}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <form className="row" style={{ gap: 8, flexWrap: 'wrap' }} onSubmit={(e) => { e.preventDefault(); setFilters((f) => ({ ...f, q: search.trim() })); }}>
-        <select className="select" style={{ width: 160 }} aria-label="Status" value={filters.status} onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}>
-          <option value="">Any status</option><option value="published">Published</option><option value="draft">Draft</option>
-        </select>
-        <select className="select" style={{ width: 240 }} aria-label="Type" value={filters.type} onChange={(e) => setFilters((f) => ({ ...f, type: e.target.value }))}>
-          <option value="">Properties and projects</option><option value="property">Properties</option><option value="project">Projects</option>
-        </select>
-        <input className="input" style={{ width: 240 }} aria-label="Search" placeholder="Search title or address" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <button className="btn btn-outline btn-sm" type="submit">Search</button>
-      </form>
-
-      {loadError ? <LoadError title="We could not load microsites" message={loadError} onRetry={load} />
-        : rows === null ? <PageLoader label="Loading microsites…" /> : rows.length === 0 ? (
-        <Empty icon={Layers} title="No microsites match" />
-      ) : (
-        <div className="card table-wrap">
-          <table className="tbl">
-            <thead>
-              <tr><th>Listing</th><th>Created by</th><th>Template</th><th>Status</th><th>Plot map</th><th>Updated</th><th>Actions</th></tr>
-            </thead>
-            <tbody>
-              {rows.map((m) => (
-                <tr key={m.id}>
-                  <td>
-                    <div className="nm clamp-2">{m.propertyTitle || 'Listing removed'}</div>
-                    <div className="tiny muted">{titleCase(m.entityType)} · /site/{m.slug}</div>
-                  </td>
-                  <td className="small">{m.createdByName}<div className="tiny muted">{titleCase(m.createdByRole || '')}</div></td>
-                  <td className="small muted">{TEMPLATE_BY_ID[m.templateId]?.label || titleCase(m.templateId)}</td>
-                  <td>
-                    <span className={`badge ${m.status === 'published' ? 'badge-green' : 'badge-outline'}`}>
-                      {m.status === 'published' ? 'Published' : 'Draft'}
-                    </span>
-                    {m.hasUnpublishedChanges && <div className="tiny muted mt-1">Changes not published</div>}
-                  </td>
-                  <td className="tiny muted" title={m.mapSync?.message}>{m.entityType === 'project' || !m.mapSync ? '—' : titleCase(m.mapSync.status.replace(/_/g, ' '))}</td>
-                  <td className="muted small nowrap">{timeAgo(m.updatedAt || m.createdAt)}</td>
-                  <td>
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      {m.status === 'published' && (
-                        <a href={`${clientOrigin}/site/${m.slug}`} target="_blank" rel="noreferrer" className="btn btn-xs btn-outline" title="View live"><Eye /></a>
-                      )}
-                      <button className="btn btn-xs btn-outline" onClick={() => toggleStatus(m)}>
-                        {m.status === 'published' ? 'Unpublish' : 'Publish'}
-                      </button>
-                      <button className="btn btn-xs btn-danger" title="Delete" onClick={() => setConfirm(m)}><Trash /></button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {confirm && (
-        <Modal title="Delete this microsite?" onClose={() => setConfirm(null)}
-               footer={
-                 <>
-                   <button className="btn btn-outline" onClick={() => setConfirm(null)}>Cancel</button>
-                   <button className="btn btn-danger" onClick={remove} disabled={busy}>
-                     {busy ? <><span className="spinner spinner-dark" /> Deleting…</> : 'Delete permanently'}
-                   </button>
-                 </>
-               }>
-          <p><b>{confirm.propertyTitle}</b>'s microsite will be removed. This cannot be undone.</p>
-        </Modal>
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{STATES.map(([k, l]) => <button key={k} className={`btn btn-sm ${state === k ? 'btn-primary' : 'btn-outline'}`} onClick={() => { setD(null); setState(k); }}>{l}</button>)}</div>
+      {failed ? <LoadError message="Could not load pages." onRetry={load} /> : !d ? <PageLoader label="Loading…" /> : d.data.length === 0 ? <Empty title="Nothing here">No pages in this state.</Empty> : (
+        <div className="card table-wrap"><table className="tbl"><thead><tr><th>Listing</th><th>Provider</th><th>Version</th><th>{state === 'submitted' ? 'Submitted' : 'Published'}</th><th></th></tr></thead><tbody>
+          {d.data.map((r) => (
+            <tr key={`${r.micrositeId}-${r.versionId}`}>
+              <td>{r.title}{r.suspended && <span className="badge badge-red" style={{ marginLeft: 6 }}>Taken down</span>}</td><td>{r.provider}</td><td>{r.number ? `v${r.number}` : '–'}</td><td>{date(state === 'submitted' ? r.submittedAt : r.publishedAt)}</td>
+              <td>{r.versionId && <button className="btn btn-xs btn-primary" onClick={() => setOpen({ microsite: r.micrositeId, version: r.versionId })}>{state === 'submitted' ? 'Review' : 'Open'}</button>}</td>
+            </tr>))}
+        </tbody></table></div>
       )}
     </div>
   );

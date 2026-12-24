@@ -17,6 +17,7 @@ const LINKS = [
   { to: '/agents', label: 'Agents' },
   { to: '/builders', label: 'Builders' },
   { to: '/services', label: 'Services' },
+  { to: '/investments', label: 'Invest' },
   { to: '/jobs', label: 'Jobs' },
   { to: '/community', label: 'Community' },
 ];

@@ -42,6 +42,16 @@ const serviceProviderProfileSchema = new mongoose.Schema(
     submittedAt: { type: Date },
     activatedAt: { type: Date },
 
+    // Service divisions this account is registered for. Empty = an account from
+    // before divisions existed, which is professional (services/servicesPlatform/divisions.js).
+    // The professional division's status is derived from lifecycleStatus; only the
+    // home division keeps a status of its own.
+    divisions: { type: [{ type: String, enum: ['professional', 'home'] }], default: [] },
+    homeStatus: { type: String, enum: ['none', 'draft', 'submitted', 'active', 'rejected', 'suspended'], default: 'none' },
+    homeSubmittedAt: { type: Date },
+    homeActivatedAt: { type: Date },
+    homeReason: { type: String, trim: true, maxlength: 500 },
+
     // Who is reviewing the application. Every change is also in the audit log.
     assignedReviewer: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     assignedAt: { type: Date },

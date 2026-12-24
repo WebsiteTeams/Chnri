@@ -1,5 +1,7 @@
 import { Suspense, lazy } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Area } from './components/investment/Tabs.jsx';
+import { useAuth } from './context/AuthContext.jsx';
 import Navbar from './components/Navbar.jsx';
 import Footer from './components/Footer.jsx';
 import ScrollToTop from './components/ScrollToTop.jsx';
@@ -43,6 +45,23 @@ const ProjectDetail = lazy(() => import('./pages/ProjectDetail.jsx'));
 const People = lazy(() => import('./pages/People.jsx'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile.jsx'));
 const Services = lazy(() => import('./pages/Services.jsx'));
+const ServicesLanding = lazy(() => import('./pages/ServicesLanding.jsx'));
+const ProfessionalDirectory = lazy(() => import('./pages/ProfessionalDirectory.jsx'));
+const ProfessionalProfile = lazy(() => import('./pages/ProfessionalProfile.jsx'));
+const HomeServices = lazy(() => import('./pages/HomeServices.jsx'));
+const HomeBusiness = lazy(() => import('./pages/HomeBusiness.jsx'));
+const ServiceCart = lazy(() => import('./pages/ServiceCart.jsx'));
+const BookingList = lazy(() => import('./pages/dashboard/services/BookingList.jsx'));
+const BookingDetail = lazy(() => import('./pages/dashboard/services/BookingDetail.jsx'));
+const ProviderHub = lazy(() => import('./pages/dashboard/services/ProviderHub.jsx'));
+const PortfolioEditor = lazy(() => import('./pages/dashboard/services/PortfolioEditor.jsx'));
+const PortfolioProjects = lazy(() => import('./pages/dashboard/services/PortfolioProjects.jsx'));
+const BusinessEditor = lazy(() => import('./pages/dashboard/services/BusinessEditor.jsx'));
+const HomeServicesManager = lazy(() => import('./pages/dashboard/services/HomeServicesManager.jsx'));
+const ProviderReviews = lazy(() => import('./pages/dashboard/services/ProviderReviews.jsx'));
+const AdminServicesHub = lazy(() => import('./pages/dashboard/admin/AdminServicesHub.jsx'));
+const AdminServiceDivisions = lazy(() => import('./pages/dashboard/admin/AdminServiceDivisions.jsx'));
+const AdminServiceCategories = lazy(() => import('./pages/dashboard/admin/AdminServiceCategories.jsx'));
 const ServiceDetail = lazy(() => import('./pages/ServiceDetail.jsx'));
 const Jobs = lazy(() => import('./pages/Jobs.jsx'));
 const JobDetail = lazy(() => import('./pages/JobDetail.jsx'));
@@ -58,6 +77,19 @@ const About = lazy(() => import('./pages/About.jsx'));
 const Contact = lazy(() => import('./pages/Contact.jsx'));
 const NotFound = lazy(() => import('./pages/NotFound.jsx'));
 const CommunityRoutes = lazy(() => import('./community/CommunityRoutes.jsx'));
+const InvestmentMarketplace = lazy(() => import('./pages/InvestmentMarketplace.jsx'));
+const InvestmentDetail = lazy(() => import('./pages/InvestmentDetail.jsx'));
+const ProviderInvestments = lazy(() => import('./pages/dashboard/investment/ProviderInvestments.jsx'));
+const OpportunityForm = lazy(() => import('./pages/dashboard/investment/OpportunityForm.jsx'));
+const EnquiryList = lazy(() => import('./pages/dashboard/investment/EnquiryList.jsx'));
+const EnquiryDetail = lazy(() => import('./pages/dashboard/investment/EnquiryDetail.jsx'));
+const AgreementList = lazy(() => import('./pages/dashboard/investment/AgreementList.jsx'));
+const AgreementDetail = lazy(() => import('./pages/dashboard/investment/AgreementDetail.jsx'));
+const InvestorUpdates = lazy(() => import('./components/investment/ProjectUpdates.jsx').then((m) => ({ default: m.UpdatesPage })));
+const InvestorDashboard = lazy(() => import('./pages/dashboard/investment/InvestorDashboard.jsx'));
+const ConsultantDashboard = lazy(() => import('./pages/dashboard/investment/ConsultantDashboard.jsx'));
+const Investments = lazy(() => import('./pages/dashboard/investment/Investments.jsx'));
+const AdminInvestments = lazy(() => import('./pages/dashboard/admin/AdminInvestments.jsx'));
 const AdminCommunity = lazy(() => import('./pages/dashboard/admin/AdminCommunity.jsx'));
 
 const DashboardLayout = lazy(() => import('./pages/dashboard/DashboardLayout.jsx'));
@@ -73,6 +105,7 @@ const PropertyMappingPage = lazy(() => import('./plotmap/pages/PropertyMappingPa
 const EmbeddedMap = lazy(() => import('./plotmap/pages/EmbeddedMap.jsx'));
 const MyMicrosites = lazy(() => import('./pages/dashboard/MyMicrosites.jsx'));
 const ChooseTemplate = lazy(() => import('./pages/dashboard/microsite/ChooseTemplate.jsx'));
+const InvestmentMicrositeBuilder = lazy(() => import('./pages/dashboard/investment/InvestmentMicrositeBuilder.jsx'));
 const MicrositeBuilder = lazy(() => import('./pages/dashboard/microsite/MicrositeBuilder.jsx'));
 const MyProjects = lazy(() => import('./pages/dashboard/MyProjects.jsx'));
 const ProjectForm = lazy(() => import('./pages/dashboard/ProjectForm.jsx'));
@@ -143,6 +176,17 @@ const RentalTenants = lazy(() => import('./rentals/Tenants.jsx'));
 const RentalTenantDetail = lazy(() => import('./rentals/TenantDetail.jsx'));
 const RentalBookings = lazy(() => import('./rentals/Bookings.jsx'));
 
+/** Buyers have no dashboard of their own. They are let into the shell only for the investment pages, their service bookings and their account. */
+function InvArea() { return <Area><Outlet /></Area>; }
+
+function BuyerFence({ children }) {
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const ok = ['/dashboard/investments', '/dashboard/investor', '/dashboard/profile', '/dashboard/my-bookings'].some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  if (user?.role === 'buyer' && !ok) return <Navigate to="/dashboard/investments" replace />;
+  return children;
+}
+
 export default function App() {
   // The dashboard is its own app shell (fixed sidebar + topbar) — the
   // marketing site's navbar/footer would just stack a second header above it.
@@ -196,9 +240,17 @@ export default function App() {
             <Route path="/bank-auction-properties" element={<BankAuctions />} />
             <Route path="/bank-auction-properties/:slug" element={<BankAuctionDetail />} />
 
-            <Route path="/services" element={<Services />} />
+            <Route path="/services" element={<ServicesLanding />} />
+            <Route path="/services/listings" element={<Services />} />
+            <Route path="/services/professionals" element={<ProfessionalDirectory />} />
+            <Route path="/services/home" element={<HomeServices />} />
+            <Route path="/services/home/:slug" element={<HomeBusiness />} />
+            <Route path="/services/cart" element={<ProtectedRoute><ServiceCart /></ProtectedRoute>} />
+            <Route path="/professionals/:slug" element={<ProfessionalProfile />} />
             <Route path="/service/:idOrSlug" element={<ServiceDetail />} />
 
+            <Route path="/investments" element={<InvestmentMarketplace />} />
+            <Route path="/investments/:idOrSlug" element={<InvestmentDetail />} />
             <Route path="/jobs" element={<Jobs />} />
             <Route path="/jobs/:slug" element={<JobDetail />} />
 
@@ -232,8 +284,8 @@ export default function App() {
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin', 'employee', 'telecaller']} redirectTo="/">
-                  <DashboardLayout />
+                <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin', 'employee', 'telecaller', 'buyer']} redirectTo="/">
+                  <BuyerFence><DashboardLayout /></BuyerFence>
                 </ProtectedRoute>
               }
             >
@@ -273,6 +325,45 @@ export default function App() {
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><RequireApproved><JobForm /></RequireApproved></ProtectedRoute>} />
               <Route path="jobs/:id/applications" element={
                 <ProtectedRoute roles={['owner', 'agent', 'builder', 'service', 'admin']}><JobApplications /></ProtectedRoute>} />
+              <Route element={<InvArea />}>
+              <Route path="investments" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><Investments /></ProtectedRoute>} />
+              <Route path="investor" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><InvestorDashboard /></ProtectedRoute>} />
+              <Route path="investment-consultant" element={
+                <ProtectedRoute roles={['agent']}><ConsultantDashboard /></ProtectedRoute>} />
+              <Route path="investment-consultant/referrals" element={
+                <ProtectedRoute roles={['agent']}><ConsultantDashboard /></ProtectedRoute>} />
+              <Route path="investment-consultant/opportunities" element={<Navigate to="/investments" replace />} />
+              <Route path="investor/enquiries" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><EnquiryList side="investor" /></ProtectedRoute>} />
+              <Route path="investor/enquiries/:id" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><EnquiryDetail side="investor" /></ProtectedRoute>} />
+              <Route path="provider/investments/enquiries" element={
+                <ProtectedRoute roles={['owner', 'builder']}><EnquiryList side="provider" /></ProtectedRoute>} />
+              <Route path="provider/investments/enquiries/:id" element={
+                <ProtectedRoute roles={['owner', 'builder']}><EnquiryDetail side="provider" /></ProtectedRoute>} />
+              <Route path="investor/updates/:oppId" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><InvestorUpdates /></ProtectedRoute>} />
+              <Route path="investor/agreements" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><AgreementList side="investor" /></ProtectedRoute>} />
+              <Route path="investor/agreements/:id" element={
+                <ProtectedRoute roles={['owner', 'buyer', 'agent', 'builder', 'service']}><AgreementDetail side="investor" /></ProtectedRoute>} />
+              <Route path="provider/investments/agreements" element={
+                <ProtectedRoute roles={['owner', 'builder']}><AgreementList side="provider" /></ProtectedRoute>} />
+              <Route path="provider/investments/agreements/:id" element={
+                <ProtectedRoute roles={['owner', 'builder']}><AgreementDetail side="provider" /></ProtectedRoute>} />
+              <Route path="provider/investments" element={
+                <ProtectedRoute roles={['owner', 'builder']}><ProviderInvestments /></ProtectedRoute>} />
+              <Route path="provider/investments/create" element={
+                <ProtectedRoute roles={['owner', 'builder']}><OpportunityForm /></ProtectedRoute>} />
+              <Route path="provider/investments/:id/microsite" element={
+                <ProtectedRoute roles={['owner', 'builder']}><InvestmentMicrositeBuilder /></ProtectedRoute>} />
+              <Route path="provider/investments/:id" element={
+                <ProtectedRoute roles={['owner', 'builder']}><OpportunityForm /></ProtectedRoute>} />
+              <Route path="admin/investments" element={
+                <ProtectedRoute roles={['admin']}><AdminInvestments /></ProtectedRoute>} />
+              </Route>
               <Route path="admin/community" element={
                 <ProtectedRoute roles={['admin']}><AdminCommunity /></ProtectedRoute>} />
               <Route path="admin/jobs" element={
@@ -364,6 +455,34 @@ export default function App() {
                 <ProtectedRoute roles={['admin', 'employee']}><AdminProjects /></ProtectedRoute>} />
               <Route path="admin/services" element={
                 <ProtectedRoute roles={['admin', 'employee']}><AdminServices /></ProtectedRoute>} />
+              <Route path="admin/services-platform" element={
+                <ProtectedRoute roles={['admin', 'employee']}><AdminServicesHub /></ProtectedRoute>} />
+              <Route path="admin/service-divisions" element={
+                <ProtectedRoute roles={['admin', 'employee']}><AdminServiceDivisions /></ProtectedRoute>} />
+              <Route path="admin/service-categories" element={
+                <ProtectedRoute roles={['admin', 'employee']}><AdminServiceCategories /></ProtectedRoute>} />
+              <Route path="admin/service-bookings" element={
+                <ProtectedRoute roles={['admin', 'employee']}><BookingList side="admin" /></ProtectedRoute>} />
+              <Route path="admin/service-bookings/:id" element={
+                <ProtectedRoute roles={['admin', 'employee']}><BookingDetail side="admin" /></ProtectedRoute>} />
+              <Route path="my-bookings" element={<BookingList side="customer" />} />
+              <Route path="my-bookings/:id" element={<BookingDetail side="customer" />} />
+              <Route path="provider" element={
+                <ProtectedRoute roles={['service']}><ProviderHub /></ProtectedRoute>} />
+              <Route path="provider/portfolio" element={
+                <ProtectedRoute roles={['service']}><PortfolioEditor /></ProtectedRoute>} />
+              <Route path="provider/projects" element={
+                <ProtectedRoute roles={['service']}><PortfolioProjects /></ProtectedRoute>} />
+              <Route path="provider/business" element={
+                <ProtectedRoute roles={['service']}><BusinessEditor /></ProtectedRoute>} />
+              <Route path="provider/home-services" element={
+                <ProtectedRoute roles={['service']}><HomeServicesManager /></ProtectedRoute>} />
+              <Route path="provider/bookings" element={
+                <ProtectedRoute roles={['service']}><BookingList side="provider" /></ProtectedRoute>} />
+              <Route path="provider/bookings/:id" element={
+                <ProtectedRoute roles={['service']}><BookingDetail side="provider" /></ProtectedRoute>} />
+              <Route path="provider/reviews" element={
+                <ProtectedRoute roles={['service']}><ProviderReviews /></ProtectedRoute>} />
               <Route path="admin/leads" element={
                 <ProtectedRoute roles={['admin', 'employee']}><AdminLeads /></ProtectedRoute>} />
               <Route path="admin/microsites" element={

@@ -8,6 +8,7 @@ const Notification = require('../models/Notification');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { asyncHandler, nn, HttpError } = require('../utils/helpers');
 const { assertSignature } = require('../utils/fileSignature');
+const { normalisePanNumber } = require('../utils/pan');
 const { saveDocument, sendDocument, maskValue } = require('../utils/fileCrypto');
 
 router.use(requireAuth, requireRole('agent'));
@@ -108,6 +109,8 @@ router.post('/documents', upload.single('file'), asyncHandler(async (req, res) =
     type: z.enum(['gov_id', 'pan', 'selfie', 'rera_certificate', 'business_doc']),
     id_number: z.string().max(40).optional(),
   }).parse(req.body);
+  // the number typed beside a PAN card must be a real PAN (the government ID number is free-form)
+  if (d.type === 'pan') d.id_number = normalisePanNumber(d.id_number);
 
   const { fileKey, iv, authTag } = await saveDocument(req.file.buffer);
 

@@ -480,6 +480,19 @@ describe('uploads', () => {
     const file = await api('GET', `/builder/documents/${pdf.json.data.id}/file`, { token: t.builder2 });
     assert.equal(file.status, 403, 'another builder cannot read it');
   });
+
+  test('the number typed beside a PAN card must be a real PAN (agent and builder)', async () => {
+    const up = (who, path, type, id_number) => api('POST', path, { token: t[who], body: h.fileForm('file', h.PNG, 'image/png', `${type}.png`, { type, ...(id_number === undefined ? {} : { id_number }) }) });
+    for (const [who, path] of [['agent', '/agent/documents'], ['builder', '/builder/documents']]) {
+      for (const bad of ['ABCDE1234F', 'ABCPE1234', 'ABCPE12345', 'ABCPE1234FG', 'NOTAPAN']) {
+        assert.equal((await up(who, path, 'pan', bad)).status, 422, `${who} ${bad}`);
+      }
+      assert.equal((await up(who, path, 'pan', 'abcpe1234f')).status, 201, `${who} lowercase is normalised`);
+      assert.equal((await up(who, path, 'pan')).status, 201, `${who} empty is allowed`);
+    }
+    // a government ID number is free-form: only the PAN card is checked
+    assert.equal((await up('agent', '/agent/documents', 'gov_id', 'X1234567')).status, 201);
+  });
 });
 
 /* ----------------------------------------------------------------------- 9 */

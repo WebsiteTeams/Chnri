@@ -1,0 +1,66 @@
+/* Investment module: calmer, denser and easier to scan than the site defaults.
+   Everything is scoped to .inv so no other page changes. */
+.inv { font-size: .92rem; }
+.inv h1 { font-size: 1.55rem; line-height: 1.2; }
+.inv h2 { font-size: 1.3rem; line-height: 1.25; margin: 0; letter-spacing: -.01em; }
+.inv h3 { font-size: .98rem; line-height: 1.3; margin: 0; font-weight: 650; }
+.inv h4 { font-size: .92rem; margin: 0; }
+.inv p { margin: 0; }
+.inv .small { font-size: .85rem; }
+.inv .card { border-radius: 12px; box-shadow: none; }
+.inv .card-p { padding: 14px 16px; }
+.inv .alert { padding: 9px 12px; font-size: .84rem; border-radius: 10px; gap: 8px; }
+.inv .alert svg { width: 16px; height: 16px; }
+.inv .btn { height: 38px; padding: 0 16px; font-size: .88rem; box-shadow: none; }
+.inv .btn:hover:not(:disabled) { transform: none; box-shadow: none; }
+.inv .btn-sm { height: 34px; padding: 0 14px; font-size: .83rem; }
+.inv .btn-xs { height: 28px; padding: 0 10px; font-size: .76rem; }
+.inv .input, .inv .select, .inv .textarea { font-size: .9rem; }
+.inv .input, .inv .select { height: 40px; }
+.inv .tbl th { font-size: .72rem; padding: 8px 12px; }
+.inv .tbl td { padding: 9px 12px; font-size: .86rem; }
+.inv .badge { font-size: .72rem; padding: 3px 9px; }
+.inv .crumbs { font-size: .8rem; }
+
+/* page header: title and subtitle on the left, one primary action on the right */
+.inv-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.inv-head .sub { color: var(--ink-3, #64748b); font-size: .86rem; margin-top: 2px; }
+
+/* headline figures */
+.inv-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; }
+.inv-stat { background: var(--surface, #fff); border: 1px solid var(--line, #e4e8ef); border-radius: 12px; padding: 11px 14px; min-width: 0; }
+.inv-stat .k { font-size: .76rem; color: var(--ink-3, #64748b); line-height: 1.3; }
+.inv-stat .v { font-size: 1.2rem; font-weight: 700; line-height: 1.25; margin: 2px 0 1px; }
+.inv-stat .v.warn { color: #b45309; }
+.inv-stat .h { font-size: .72rem; color: var(--ink-3, #64748b); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.inv-stat .h:hover { -webkit-line-clamp: unset; }
+
+/* tabs */
+.inv-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line, #e4e8ef); overflow-x: auto; scrollbar-width: none; margin: 0 -2px; }
+.inv-tabs::-webkit-scrollbar { display: none; }
+.inv-tab { appearance: none; background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 13px; margin-bottom: -1px; font: inherit; font-size: .86rem; font-weight: 600; color: var(--ink-3, #64748b); cursor: pointer; white-space: nowrap; }
+.inv-tab:hover { color: var(--ink, #0f172a); }
+.inv-tab.on { color: var(--brand-600, #15803d); border-bottom-color: var(--brand-500, #22c55e); }
+.inv-tab .n { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: #fef3c7; color: #92400e; font-size: .7rem; line-height: 18px; text-align: center; }
+
+/* label / value rows */
+.inv-kv { display: grid; grid-template-columns: minmax(110px, 190px) 1fr; gap: 0 16px; margin: 0; }
+.inv-kv > div { display: contents; }
+.inv-kv dt, .inv-kv dd { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--line-2, #eef1f5); }
+.inv-kv dt { color: var(--ink-3, #64748b); font-size: .84rem; }
+.inv-kv dd { font-weight: 500; overflow-wrap: anywhere; }
+.inv-kv > div:last-child dt, .inv-kv > div:last-child dd { border-bottom: 0; }
+@media (max-width: 560px) { .inv-kv { grid-template-columns: 1fr; } .inv-kv dt { padding-bottom: 0; border-bottom: 0; } }
+
+/* filters on the marketplace */
+.inv-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.inv-filters .input, .inv-filters .select { width: 100%; max-width: none; }
+
+/* a section that sits inside another card needs no second frame */
+.inv .card .card { border: 0; background: var(--bg-soft, #f6f7fb); }
+
+/* public pages: a slimmer banner */
+.inv .pagehead { padding: 22px 0; }
+.inv .pagehead h1 { font-size: clamp(1.3rem, 2.4vw, 1.75rem); }
+.inv .pagehead p { font-size: .9rem; margin-top: 4px; max-width: 70ch; }
+.inv .section-sm { padding: 18px 0 32px; }

@@ -54,6 +54,11 @@ const leadSchema = new mongoose.Schema(
     project: { type: mongoose.Schema.Types.ObjectId, ref: 'Project', index: true },
     service: { type: mongoose.Schema.Types.ObjectId, ref: 'ServiceOffering', index: true },
     bankAuction: { type: mongoose.Schema.Types.ObjectId, ref: 'BankAuctionProperty', index: true },
+    // Professional Services: an enquiry to a provider's portfolio (not to one listing)
+    professional: { type: mongoose.Schema.Types.ObjectId, ref: 'ProfessionalProfile', index: true },
+    enquiryType: { type: String, enum: ['general', 'consultation', 'quote'] },
+    preferredMode: { type: String, enum: ['call', 'video', 'visit', 'chat'] },
+    preferredAt: { type: Date },
     name: { type: String, required: true, trim: true, maxlength: 120 },
     email: { type: String, trim: true, lowercase: true, maxlength: 160 },
     phone: { type: String, required: true, trim: true, maxlength: 20 },

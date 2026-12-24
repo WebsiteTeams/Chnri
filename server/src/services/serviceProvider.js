@@ -55,6 +55,12 @@ function deciding(docs, track, category) {
 const missingRequired = (docs, category) => (getRule(category)?.requiredDocTypes || [])
   .filter((type) => !docs.some((d) => d.current && d.type === type && d.status !== 'rejected'));
 
+/** One profile per account: the upsert and the unique index make a second one impossible. */
+async function getOrCreateProfile(userId) {
+  const upsert = () => ServiceProviderProfile.findOneAndUpdate({ user: userId }, { $setOnInsert: { user: userId } }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  return upsert().catch((e) => { if (e.code !== 11000) throw e; return upsert(); });
+}
+
 /* ------------------------------------------------ the authoritative result */
 
 /** May this account publish services? Written by the approval decision on the
@@ -101,7 +107,9 @@ async function settleTrack(profile, track, decision) {
   let withdrawn = false;
   if (decision === 'rejected' && blocking) {
     withdrawn = profile.lifecycleStatus === 'active';
-    profile.lifecycleStatus = 'resubmission_required';
+    // a home-only provider never submitted the professional application
+    if (profile.lifecycleStatus !== 'draft') profile.lifecycleStatus = 'resubmission_required';
+    if (profile.homeStatus === 'active') { profile.homeStatus = 'submitted'; withdrawn = true; }
     await User.updateOne({ _id: profile.user, approvalStatus: 'approved' }, { approvalStatus: 'pending', isVerified: false });
   }
   await profile.save();
@@ -120,5 +128,5 @@ function derivedStatus(docs, track, category) {
 module.exports = {
   IDENTITY_DOC_TYPES, IDENTITY_DOCS_BY_ENTITY, TRACK_FIELD,
   requirementOf, qualificationApplies, trackOf, documentsOf, currentIn, deciding, missingRequired,
-  canPublish, isVerified, hiddenOwnerIds, publicListingFilter, categoriesFor, assertCategory, settleTrack, derivedStatus, tell,
+  getOrCreateProfile, canPublish, isVerified, hiddenOwnerIds, publicListingFilter, categoriesFor, assertCategory, settleTrack, derivedStatus, tell,
 };

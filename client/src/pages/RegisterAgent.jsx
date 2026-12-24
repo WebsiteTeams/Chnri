@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext.jsx';
 import { Field, Notice, PageLoader } from '../components/ui.jsx';
 import FairaRegisterCard from '../components/faira/FairaRegisterCard.jsx';
 import { CITIES } from '../utils/format.js';
+import { checkPan, cleanPanInput } from '../utils/pan.js';
 import {
   User, Mail, Lock, Phone, Eye, EyeOff, Check, ArrowRight, ChevronLeft,
   Shield, Info, Upload, Document,
@@ -448,8 +449,10 @@ function DocUploader({ type, label, required, withIdNumber, existing, onUploaded
   const [idNumber, setIdNumber] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const pan = withIdNumber && type === 'pan' ? checkPan(idNumber) : { ok: true, state: 'empty', message: '' };
+
   async function upload() {
-    if (!file) return;
+    if (!file || !pan.ok) return;
     setBusy(true);
     try {
       const form = new FormData();
@@ -487,13 +490,20 @@ function DocUploader({ type, label, required, withIdNumber, existing, onUploaded
         <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf"
                onChange={(e) => setFile(e.target.files?.[0] || null)} />
         {withIdNumber && (
-          <input className="input" style={{ maxWidth: 220, height: 38 }} placeholder="ID / PAN number (optional)"
-                 value={idNumber} onChange={(e) => setIdNumber(e.target.value)} />
+          <input className="input" style={{ maxWidth: 220, height: 38, borderColor: pan.state === 'invalid' || pan.state === 'incomplete' ? 'var(--red)' : pan.state === 'valid' ? 'var(--green, #16a34a)' : undefined }}
+                 placeholder="ID / PAN number (optional)" maxLength={type === 'pan' ? 10 : 40} autoCapitalize={type === 'pan' ? 'characters' : undefined} spellCheck={false}
+                 aria-invalid={pan.state === 'invalid' || pan.state === 'incomplete'}
+                 value={idNumber} onChange={(e) => setIdNumber(type === 'pan' ? cleanPanInput(e.target.value) : e.target.value)} />
         )}
-        <button type="button" className="btn btn-xs btn-dark" onClick={upload} disabled={!file || busy}>
+        <button type="button" className="btn btn-xs btn-dark" onClick={upload} disabled={!file || busy || !pan.ok}>
           {busy ? <span className="spinner" /> : <Upload style={{ width: 14, height: 14 }} />} {existing ? 'Replace' : 'Upload'}
         </button>
       </div>
+      {withIdNumber && pan.message && (
+        <p className="tiny mt-2" role="status" style={{ color: pan.state === 'valid' ? 'var(--green, #16a34a)' : 'var(--red)' }}>
+          {pan.state === 'valid' ? '✓ ' : ''}{pan.message}
+        </p>
+      )}
     </div>
   );
 }

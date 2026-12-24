@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api, { errMsg } from '../../api/client.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { Empty, LoadError, Modal, PageLoader } from '../../components/ui.jsx';
 import { timeAgo, titleCase } from '../../utils/format.js';
 import { TEMPLATE_BY_ID } from '../../microsite/property/templates.js';
 import { Layers, Eye, Trash, Send, ArrowRight } from '../../components/Icons.jsx';
+import FeatureTour, { TourHelp } from '../../components/onboarding/FeatureTour.jsx';
+import { useFeatureTour } from '../../components/onboarding/useFeatureTour.js';
+import { MICROSITE_STEPS } from '../../components/onboarding/micrositeTour.jsx';
 
 const clientOrigin = window.location.origin;
 
@@ -15,6 +18,9 @@ export default function MyMicrosites() {
   const [confirm, setConfirm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const nav = useNavigate();
+  // first look at microsites, and nothing built yet: show how it works once (anyone who already has one has seen enough)
+  const tour = useFeatureTour('microsite', { auto: rows !== null && rows.length === 0 });
 
   const load = () => {
     setLoadError('');
@@ -67,7 +73,10 @@ export default function MyMicrosites() {
           <h2>My microsites</h2>
           <p className="muted small mt-1">{rows.length} microsite{rows.length === 1 ? '' : 's'}</p>
         </div>
+        <TourHelp tour={tour} />
       </div>
+      <FeatureTour tour={tour} steps={MICROSITE_STEPS} theme="microsite" label="How microsites work"
+                   ctaLabel="Start Creating Microsite" onCta={() => nav('/dashboard/properties')} />
 
       {rows.length === 0 ? (
         <Empty icon={Layers} title="No microsites yet">

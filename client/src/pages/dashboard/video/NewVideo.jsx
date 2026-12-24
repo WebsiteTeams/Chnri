@@ -7,6 +7,9 @@ import { Search, Check, ArrowRight, ChevronLeft } from '../../../components/Icon
 import { AuthImg } from '../../../components/videoStudio/Blob.jsx';
 import { LANGS, ASPECTS } from '../../../utils/videoStudio.js';
 import { rupees } from '../../../utils/format.js';
+import FeatureTour, { TourHelp } from '../../../components/onboarding/FeatureTour.jsx';
+import { useFeatureTour } from '../../../components/onboarding/useFeatureTour.js';
+import { VIDEO_STEPS } from '../../../components/onboarding/videoTour.jsx';
 
 const STEPS = ['Property', 'Template', 'Language & format'];
 
@@ -18,6 +21,7 @@ export default function NewVideo() {
   const [q, setQ] = useState(''); const [list, setList] = useState(null); const [error, setError] = useState('');
   const [pick, setPick] = useState(null);
   const [templates, setTemplates] = useState(null);
+  const tour = useFeatureTour('video', { auto: true });
   const [tpl, setTpl] = useState(null); const [lang, setLang] = useState('en'); const [aspect, setAspect] = useState(''); const [busy, setBusy] = useState(false);
 
   // a property opened from its own page arrives already chosen
@@ -50,7 +54,8 @@ export default function NewVideo() {
 
   return (
     <div className="stack" style={{ gap: 18 }}>
-      <div className="row-between wrap"><div><h2>Create a video</h2><p className="muted small mt-1">Step {step + 1} of 3 · then voice, music, script and scenes.</p></div><Link to="/dashboard/video-studio" className="btn btn-outline btn-sm">Back</Link></div>
+      <div className="row-between wrap"><div><h2>Create a video</h2><p className="muted small mt-1">Step {step + 1} of 3 · then voice, music, script and scenes.</p></div><div className="row" style={{ gap: 8 }}><TourHelp tour={tour} /><Link to="/dashboard/video-studio" className="btn btn-outline btn-sm">Back</Link></div></div>
+      <FeatureTour tour={tour} steps={VIDEO_STEPS} theme="video" label="How Video Studio works" ctaLabel="Create Promotional Video" />
       <ol className="vs-steps">{STEPS.map((s, i) => <li key={s} className={i === step ? 'now' : i < step ? 'done' : ''}><button type="button" disabled={i > step} onClick={() => setStep(i)}><i>{i < step ? <Check /> : i + 1}</i>{s}</button></li>)}</ol>
 
       {step === 0 && <>

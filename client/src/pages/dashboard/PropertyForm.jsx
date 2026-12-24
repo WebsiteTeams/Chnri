@@ -13,6 +13,9 @@ import { amenityIcon } from '../../components/property/amenityIcons.js';
 import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, uploadDocument } from '../../components/property/documents.js';
 import { mapService } from '../../plotmap/services.js';
 import TourEmbed from '../../components/TourEmbed.jsx';
+import FeatureTour, { TourHelp } from '../../components/onboarding/FeatureTour.jsx';
+import { useFeatureTour } from '../../components/onboarding/useFeatureTour.js';
+import { TOUR_STEPS } from '../../components/onboarding/tourTour.jsx';
 import { Field, LoadError, Notice, PageLoader } from '../../components/ui.jsx';
 import { AMENITY_LIST, CITIES, TYPE_LABEL, PURPOSE_LABEL, money, rupees, titleCase } from '../../utils/format.js';
 import { STEPS, NO_ROOMS, blankForm, fromProperty, toPayload, groupsFor, stepErrors, firstProblem, isRentalPurpose } from '../../utils/propertyForm.js';
@@ -69,6 +72,8 @@ export default function PropertyForm() {
   });
   const [original, setOriginal] = useState(null);
   const [step, setStep] = useState(0);
+  // the Media step is where a 3D tour is added: show how once, unless this listing already has one
+  const tour3d = useFeatureTour('tour', { auto: step === 4 && !f.tour_embed });
   const [busy, setBusy] = useState('');
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(editing);
@@ -484,6 +489,9 @@ export default function PropertyForm() {
         </section>
       )}
 
+      <FeatureTour tour={tour3d} steps={TOUR_STEPS} theme="tour" label="How 3D tours work" ctaLabel="Add a 3D Tour"
+                   onCta={() => setTimeout(() => document.querySelector('textarea[aria-label="3D tour"]')?.focus(), 0)} />
+
       {step === 4 && (
         <section className="form-sec card">
           <h3 className="sr-only">Photos and media</h3>
@@ -497,6 +505,7 @@ export default function PropertyForm() {
             <Field label="3D tour: embed code or share link" error={errors.tour_embed} className="full">
               <textarea className="textarea" rows={3} value={f.tour_embed} onChange={set('tour_embed')} aria-label="3D tour"
                         placeholder="https://my.matterport.com/show/?m=…" />
+              <span><TourHelp tour={tour3d} className="btn btn-ghost btn-sm">How 3D tours work</TourHelp></span>
             </Field>
           </div>
           {previewSrc(f.tour_embed) && <TourEmbed url={previewSrc(f.tour_embed)} provider="matterport" poster={f.images[0]?.url} title="Tour preview" />}

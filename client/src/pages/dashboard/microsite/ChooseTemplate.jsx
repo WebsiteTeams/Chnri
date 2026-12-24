@@ -14,6 +14,9 @@ import TemplateThumb from '../../../microsite/builder/TemplateThumb.jsx';
 import { sectionIcon } from '../../../microsite/builder/sectionIcons.js';
 import { PALETTES, withAccent } from '../../../microsite/builder/assist.js';
 import { useSlugCheck, toSlugInput } from '../../../microsite/builder/dialogs.jsx';
+import FeatureTour, { TourHelp } from '../../../components/onboarding/FeatureTour.jsx';
+import { useFeatureTour } from '../../../components/onboarding/useFeatureTour.js';
+import { MICROSITE_STEPS } from '../../../components/onboarding/micrositeTour.jsx';
 
 const WIDTHS = { desktop: '100%', tablet: '768px', mobile: '390px' };
 const DEVICES = [['desktop', 'Desktop', Monitor], ['tablet', 'Tablet', Tablet], ['mobile', 'Mobile', Smartphone]];
@@ -41,6 +44,8 @@ export default function ChooseTemplate() {
   const slugBlocked = !!slug && !check?.available;
   const frame = useRef(null);
   const cards = useRef({});
+  // picking a design is the first real step of a microsite: show how it works once, here too
+  const tour = useFeatureTour('microsite', { auto: !!property });
 
   useEffect(() => {
     if (!entityId) { setError(`No ${isProject ? 'project' : 'property'} selected.`); return; }
@@ -156,7 +161,9 @@ export default function ChooseTemplate() {
 
   return (
     <div className="stack tpick" style={{ gap: 18 }}>
-      <div>
+      <FeatureTour tour={tour} steps={MICROSITE_STEPS} theme="microsite" label="How microsites work" ctaLabel="Start Creating Microsite" />
+      <div className="ob-corner">
+        <TourHelp tour={tour} />
         <h2>Create a microsite for "{property.title}"</h2>
         <p className="muted small mt-1">Tap a design to try it on. The preview uses this {isProject ? 'project' : 'property'}'s real details, and everything can be changed later.</p>
       </div>

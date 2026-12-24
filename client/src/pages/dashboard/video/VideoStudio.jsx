@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api, { errMsg } from '../../../api/client.js';
 import { Empty, LoadError, PageLoader, Modal } from '../../../components/ui.jsx';
 import { useToast } from '../../../context/ToastContext.jsx';
 import { Plus, Edit, Trash, Download, Play } from '../../../components/Icons.jsx';
 import { AuthImg } from '../../../components/videoStudio/Blob.jsx';
 import { STATUS, LANG_LABEL, ASPECTS, seconds, when } from '../../../utils/videoStudio.js';
+import FeatureTour, { TourHelp } from '../../../components/onboarding/FeatureTour.jsx';
+import { useFeatureTour } from '../../../components/onboarding/useFeatureTour.js';
+import { VIDEO_STEPS } from '../../../components/onboarding/videoTour.jsx';
 
 const TABS = [['all', 'My Videos'], ['draft', 'Draft Videos'], ['history', 'Video History']];
 const isDraft = (p) => ['draft', 'preview_ready', 'outdated'].includes(p.status) && !p.video;
@@ -14,9 +17,12 @@ const VOICE = { none: 'No voice-over', ai: 'AI voice', own: 'Own voice' };
 /** /dashboard/video-studio: every video this person has started, finished or not. */
 export default function VideoStudio() {
   const toast = useToast();
+  const nav = useNavigate();
   const [tab, setTab] = useState('all'); const [rows, setRows] = useState(null); const [error, setError] = useState(''); const [del, setDel] = useState(null);
   const load = () => { setError(''); api.get('/video-studio/projects').then((r) => setRows(r.data.data)).catch((e) => setError(errMsg(e))); };
   useEffect(load, []);
+  // first look at Video Studio and no video yet: show how it works once
+  const tour = useFeatureTour('video', { auto: !!rows && rows.length === 0 });
   // something is being made: look again every few seconds
   useEffect(() => {
     if (!rows?.some((r) => ['queued', 'processing'].includes(r.status))) return undefined;
@@ -32,8 +38,13 @@ export default function VideoStudio() {
     <div className="stack" style={{ gap: 18 }}>
       <div className="row-between wrap" style={{ gap: 12 }}>
         <div><h2>Video Studio</h2><p className="muted small mt-1">Turn a listing into a promotional video: pick a template, a voice and some music, then edit the scenes.</p></div>
-        <Link to="/dashboard/video-studio/new" className="btn btn-primary"><Plus /> Create New Video</Link>
+        <div className="row wrap" style={{ gap: 8 }}>
+          <TourHelp tour={tour} />
+          <Link to="/dashboard/video-studio/new" className="btn btn-primary"><Plus /> Create New Video</Link>
+        </div>
       </div>
+      <FeatureTour tour={tour} steps={VIDEO_STEPS} theme="video" label="How Video Studio works"
+                   ctaLabel="Create Promotional Video" onCta={() => nav('/dashboard/video-studio/new')} />
       <div className="tabs">{TABS.map(([k, label]) => <button key={k} type="button" className={tab === k ? 'on active' : ''} onClick={() => setTab(k)}>{label}</button>)}</div>
       {!shown.length ? <Empty title={tab === 'draft' ? 'No drafts' : 'No videos yet'} action={<Link to="/dashboard/video-studio/new" className="btn btn-primary"><Plus /> Create your first video</Link>}>Your videos will appear here.</Empty> : (
         <div className="vs-list">

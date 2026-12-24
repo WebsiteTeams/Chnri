@@ -7,6 +7,7 @@ const Notification = require('../models/Notification');
 const ServiceOffering = require('../models/ServiceOffering');
 const Lead = require('../models/Lead');
 const provider = require('../services/serviceProvider');
+const divisions = require('../services/servicesPlatform/divisions');
 const { reviewersFor } = require('../services/staffScope');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const { asyncHandler, nn, HttpError } = require('../utils/helpers');
@@ -33,11 +34,7 @@ router.get('/category-rules', asyncHandler(async (_req, res) => {
   res.json({ data, identity_documents: provider.IDENTITY_DOCS_BY_ENTITY });
 }));
 
-/** One profile per account: the upsert and the unique index make a second one impossible. */
-async function getOrCreateProfile(userId) {
-  const upsert = () => ServiceProviderProfile.findOneAndUpdate({ user: userId }, { $setOnInsert: { user: userId } }, { upsert: true, new: true, setDefaultsOnInsert: true });
-  return upsert().catch((e) => { if (e.code !== 11000) throw e; return upsert(); });
-}
+const getOrCreateProfile = provider.getOrCreateProfile;
 
 function shapeProfile(profile) {
   const obj = profile.toObject();
@@ -45,6 +42,8 @@ function shapeProfile(profile) {
   // who is reviewing is staff business
   delete obj.assignedReviewer; delete obj.assignedAt; delete obj.priority;
   obj.completionPct = profile.completionPct();
+  obj.divisions = divisions.divisionsOf(profile);
+  obj.divisionStatus = divisions.statusOf(profile);
   obj.qualificationRequirement = provider.requirementOf(profile.category);
   obj.qualificationApplicable = provider.qualificationApplies(profile.category);
   obj.qualificationRequired = profile.needsQualification();
@@ -52,6 +51,7 @@ function shapeProfile(profile) {
 }
 
 const EDITABLE = ['draft', 'resubmission_required'];
+const { normalisePanNumber } = require('../utils/pan');
 const IDENTITY_FIELDS = ['entityType', 'legalEntityName', 'tradeName', 'cin', 'llpin', 'pan', 'gstin', 'registeredAddress'];
 const QUALIFICATION_FIELDS = ['degree', 'professionalRegistrationNumber', 'licenseNumber', 'membershipNumber', 'issuingAuthority', 'registrationDate', 'expiryDate'];
 const stamp = (v) => (v instanceof Date ? v.toISOString() : String(v ?? ''));
@@ -157,6 +157,9 @@ router.post('/documents', upload.single('file'), asyncHandler(async (req, res) =
   }).parse(req.body);
   if (!allowedTypes.includes(d.type)) throw new HttpError(422, 'This document type does not apply to your category');
 
+  // the number typed beside a PAN card must be a real PAN: AAAAA9999A, 4th letter = holder category
+  if (d.type === 'pan') d.id_number = normalisePanNumber(d.id_number);
+
   const { fileKey, iv, authTag } = await saveDocument(req.file.buffer);
   const doc = await ServiceProviderDocument.create({
     provider: req.user._id,
@@ -209,6 +212,7 @@ async function notifyReviewers(user, title, body) {
 router.post('/submit-for-review', asyncHandler(async (req, res) => {
   const profile = await getOrCreateProfile(req.user._id);
   if (!EDITABLE.includes(profile.lifecycleStatus)) throw new HttpError(409, 'Application already submitted');
+  if (!divisions.divisionsOf(profile).includes('professional')) throw new HttpError(409, 'Your account is not registered for professional services');
   if (!profile.category) throw new HttpError(422, 'Choose your service category before submitting');
   if (!profile.legalEntityName) throw new HttpError(422, 'Add your legal name before submitting');
 
